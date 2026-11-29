@@ -1,6 +1,6 @@
 # Coach
 
-A laptop prototype for reviewing side-view squat sets. Record a webcam set or open a local video, select a numbered rep, and replay it at half speed with a hip–knee–ankle overlay. The webcam captures video only. Clips stay in the browser until you save them.
+Review workout sets on a laptop with a webcam or a saved video. Coach counts side-view squats and push-ups and lets you mark reps for any other exercise, including power cleans. Recordings contain video only and stay in the browser until you save them.
 
 ## Run locally
 
@@ -17,11 +17,24 @@ To run the saved-recording browser regression, install the test browser once wit
 
 ## First workout
 
-1. Frame your full body from the side. Start standing, record a set, then select **End set**. **Open video** also accepts clips supported by your browser.
-2. Analysis samples eight frames per second. Keep the tab open until the recap appears. Click a rep to seek or mark a missed rep at the playhead.
-3. Use **Half speed** and **Pose overlay** to inspect the movement. **Save clip** downloads the original video. Opening another clip or leaving the page clears the review and markers.
+1. Choose an exercise before opening a video or starting a recording. Follow the framing hint. For automatic counting, begin at the top so the first rep has a visible start.
+2. Select **Open camera**, **Start set**, then **End set**. You can also use **Open video** to review a saved set under the selected exercise.
+3. Select a numbered rep to replay it. Use **Half speed** to inspect the movement. In manual mode, seek to the beginning of each rep and select **Mark rep at playhead**. You can also add markers for missed automatic reps.
+4. **Save clip** downloads the original recording. Starting another set or leaving the page clears the current review and its markers.
 
-The counter uses the more visible leg, starts at a knee angle of at least 158 degrees, and looks for flexion to 112 degrees or less followed by a return to standing. These are initial detection thresholds for side-view squats. A rep takes at least 0.45 seconds from the last standing sample to the return. Each observed phase requires an in-frame hip, knee and ankle with visibility of at least 0.65. Up to 0.4 seconds between reliable measurements preserves the current phase. Longer gaps reset it. Descent timing is approximate to the sampling interval. Validate with manually labeled normal, slow and partly obscured sets before using these metrics for workout feedback.
+| Exercise | What Coach tracks | Rep detection |
+| --- | --- | --- |
+| Squat | Hip, knee and ankle on the more visible side | Knee angle ≥158°, then ≤112°, then ≥158° |
+| Push-up | Shoulder, elbow and wrist on the more visible side | Elbow angle ≥155°, then ≤100°, then ≥155° |
+| Power clean or other exercise | Manual replay | Mark each rep at the playhead |
+
+Coach samples pose eight times per second. Each automatic rep takes at least 0.45 seconds from the last extended sample to the return. All three landmarks on one side must be in frame with visibility of at least 0.65. Gaps of more than 0.4 seconds between reliable samples reset the sequence. The thresholds are initial counting heuristics. Compare the count with your own recordings before relying on it. Manual power-clean review has no automatic bar tracking or technique scoring.
+
+## Voice controls
+
+In a browser that supports speech recognition, select **Enable voice** and allow microphone access. Say **start set** for the selected exercise, **start a squat set**, **start a push-up set**, **start a power clean set**, or **end set**. After review, say **replay rep two** to play a numbered marker. **Turn voice off** ends listening. The browser may send microphone audio to its recognition service. Buttons work independently.
+
+## Playback
 
 For new webcam sets, Coach captures timestamped images alongside the video and analyzes those images directly. If playback fails, the replay controls use the captured images at about eight frames per second. Save Clip still exports the browser recording.
 

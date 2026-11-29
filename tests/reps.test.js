@@ -1,10 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { countReps, measureLeg } from "../src/reps.js";
+import { countReps, measureJoint } from "../src/reps.js";
+import { exercises } from "../src/exercises.js";
+const measureLeg = (points, w, h) =>
+  measureJoint(points, w, h, exercises.squat);
 const trace = (angles) =>
   angles.map((angle, i) => ({
     time: i / 4,
-    leg: angle === null ? null : { angle },
+    limb: angle === null ? null : { angle },
   }));
 test("counts complete cycles and timestamps the deepest sample", () => {
   assert.deepEqual(
@@ -29,7 +32,7 @@ test("angle uses pixel aspect ratio and rejects weak landmarks", () => {
     [27, 0.75, 0],
   ])
     lm[i] = { x, y, visibility: 1 };
-  assert.ok(Math.abs(measureLeg(lm, 200, 100).leg.angle - 90) < 1e-6);
+  assert.ok(Math.abs(measureLeg(lm, 200, 100).limb.angle - 90) < 1e-6);
   lm[25].visibility = 0.2;
   assert.equal(measureLeg(lm, 200, 100).reason, "Low landmark visibility");
 });
@@ -55,6 +58,6 @@ test("accepts a visible leg when the higher confidence leg is clipped", () => {
   ]) {
     lm[i] = { x, y, visibility: i % 2 ? 1 : 0.8 };
   }
-  assert.ok(measureLeg(lm, 200, 100).leg);
+  assert.ok(measureLeg(lm, 200, 100).limb);
   assert.equal(measureLeg([], 200, 100).reason, "No pose detected");
 });

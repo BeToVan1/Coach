@@ -1,7 +1,9 @@
 import { captureFrames, frameAt, framePlayer } from "./webcam.js";
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { fixWebmDuration } from "@fix-webm-duration/fix";
-import { bottomAngle, countReps, measureLeg, standingAngle } from "./reps.js";
+import { countReps, measureJoint } from "./reps.js";
+import { exercises } from "./exercises.js";
+import { setupVoice } from "./voice.js";
 
 const el = (id) => document.getElementById(id);
 const video = el("video");
@@ -15,6 +17,18 @@ let stream,
   clipUrl,
   samples = [],
   markers = [];
+const selector = el("exercise");
+for (const [id, exercise] of Object.entries(exercises)) {
+  selector.add(
+    new Option(exercise.name + (exercise.landmarks ? "" : " (manual)"), id),
+  );
+}
+function showSetup() {
+  el("setup").textContent = exercises[selector.value].setup;
+}
+selector.onchange = showSetup;
+showSetup();
+let activeExercise = exercises.squat;
 let generation = 0;
 let replay;
 let convertedUrl;
@@ -59,6 +73,7 @@ function convertClip(clip, signal, framesPerSecond) {
 
 function reset() {
   generation++;
+  selector.disabled = false;
   video.onerror = null;
   replay?.dispose();
   replay = null;
@@ -79,6 +94,7 @@ function reset() {
   clipUrl = null;
   samples = [];
   markers = [];
+  el("markers").replaceChildren();
   el("review").hidden =
     el("save").hidden =
     el("record").hidden =
@@ -108,9 +124,11 @@ async function camera() {
     stream = device;
     video.srcObject = device;
     await video.play();
+    if (id !== generation) return;
     el("placeholder").hidden = el("camera").hidden = true;
     el("record").hidden = false;
-    status("Frame your whole body from the side, then start the set.");
+    status("Camera ready. Start the set when you’re in position.");
+    return true;
   } catch (e) {
     if (id === generation) {
       reset();
@@ -120,6 +138,8 @@ async function camera() {
 }
 
 function record() {
+  if (!stream?.active || el("record").hidden) return;
+  const exerciseId = selector.value;
   try {
     const mimeType = ["video/webm;codecs=vp8", "video/webm"].find(
       (type) => MediaRecorder.isTypeSupported(type) && video.canPlayType(type),
@@ -142,7 +162,8 @@ function record() {
           );
         await review(
           blob,
-          blob.type.includes("mp4") ? "squat-set.mp4" : "squat-set.webm",
+          exerciseId + "-set." + (blob.type.includes("mp4") ? "mp4" : "webm"),
+          exerciseId,
           capture,
         );
       } catch (e) {
@@ -152,7 +173,7 @@ function record() {
     };
     recorder.start();
     finishCapture = captureFrames(video, interval);
-    el("open").disabled = true;
+    selector.disabled = el("open").disabled = true;
     el("record").hidden = true;
     el("stop").hidden = false;
     status("Recording set…");
@@ -199,8 +220,11 @@ async function createTracker() {
   });
 }
 
-async function review(blob, name, capture) {
+async function review(blob, name, exerciseId, capture) {
   reset();
+  activeExercise = exercises[exerciseId];
+  el("review-title").textContent = activeExercise.name + " set review";
+  el("overlay-control").hidden = !activeExercise.landmarks;
   const id = generation;
   clipUrl = URL.createObjectURL(blob);
   const signal = session.signal;
@@ -284,6 +308,12 @@ async function review(blob, name, capture) {
       video.controls = true;
       el("review").hidden = el("save").hidden = false;
 
+      if (!activeExercise.landmarks) {
+        if (!Number.isFinite(video.duration))
+          throw new ClipDecodeError("Clip has no finite duration.");
+        finishManualReview();
+        return;
+      }
       el("summary").textContent = "You can play the clip while analysis runs.";
       renderMarkers();
       el("mark").disabled = true;
@@ -306,10 +336,11 @@ async function review(blob, name, capture) {
         const result = model.detectForVideo(reader, time * 1000);
         frames.push({
           time,
-          ...measureLeg(
+          ...measureJoint(
             result.landmarks[0],
             reader.videoWidth,
             reader.videoHeight,
+            activeExercise,
           ),
         });
         if (index % 8 === 0)
@@ -329,10 +360,15 @@ async function review(blob, name, capture) {
   }
 }
 
+function finishManualReview() {
+  renderMarkers();
+  status("Set ready for replay.");
+}
+
 function finishAnalysis(frames) {
   samples = frames;
-  markers = countReps(samples);
-  const missed = samples.filter((sample) => !sample.leg).length;
+  markers = countReps(samples, activeExercise);
+  const missed = samples.filter((sample) => !sample.limb).length;
   const tempos = markers
     .map((rep) => rep.bottom - rep.start)
     .sort((a, b) => a - b);
@@ -344,7 +380,9 @@ function finishAnalysis(frames) {
     " complete reps." +
     (markers.length ? " Median descent " + median.toFixed(1) + " s." : "") +
     (missed
-      ? " Leg unclear in " +
+      ? " " +
+        activeExercise.limb +
+        " unclear in " +
         Math.round((missed / frames.length) * 100) +
         "% of samples."
       : "");
@@ -352,24 +390,26 @@ function finishAnalysis(frames) {
     let minimum = Infinity,
       maximum = -Infinity;
     const missing = new Map();
-    for (const { leg, reason } of samples) {
-      if (leg) {
-        minimum = Math.min(minimum, leg.angle);
-        maximum = Math.max(maximum, leg.angle);
+    for (const { limb, reason } of samples) {
+      if (limb) {
+        minimum = Math.min(minimum, limb.angle);
+        maximum = Math.max(maximum, limb.angle);
       } else missing.set(reason, (missing.get(reason) ?? 0) + 1);
     }
     if (maximum >= 0) {
       el("summary").textContent +=
-        " Observed knee angle " +
+        " Observed " +
+        activeExercise.joint +
+        " angle " +
         minimum.toFixed(1) +
         "–" +
         maximum.toFixed(1) +
         "°. Counting sequence: ≥" +
-        standingAngle +
+        activeExercise.extended +
         "°, ≤" +
-        bottomAngle +
+        activeExercise.bent +
         "°, then ≥" +
-        standingAngle +
+        activeExercise.extended +
         "°.";
     }
     if (missing.size) {
@@ -408,15 +448,28 @@ async function reviewFrames(capture, id, source) {
     replay.setRate(video.playbackRate);
     draw();
   }
-  // Native playback and pose analysis are independent. A failed decoder can
-  // switch to image replay even after the native player initially loaded.
+  // Preserve the native recording's frame rate for manual review when possible.
+  if (!activeExercise.landmarks) {
+    if (source) {
+      video.controls = true;
+      video.onerror = useFrames;
+      try {
+        await waitForMedia(video, "loadeddata", () => {
+          video.src = source;
+        });
+        if (!Number.isFinite(video.duration)) useFrames();
+      } catch {
+        useFrames();
+      }
+    } else useFrames();
+    if (generation === id) finishManualReview();
+    return;
+  }
   if (source) {
     video.onerror = useFrames;
     video.controls = true;
     video.src = source;
-  } else {
-    useFrames();
-  }
+  } else useFrames();
   status("Analyzing captured frames...");
   const model = await createTracker();
   try {
@@ -430,7 +483,12 @@ async function reviewFrames(capture, id, source) {
       const result = model.detectForVideo(image, frame.time * 1000);
       frames.push({
         time: frame.time,
-        ...measureLeg(result.landmarks[0], capture.width, capture.height),
+        ...measureJoint(
+          result.landmarks[0],
+          capture.width,
+          capture.height,
+          activeExercise,
+        ),
       });
     }
     finishAnalysis(frames);
@@ -445,6 +503,12 @@ async function reviewFrames(capture, id, source) {
 }
 
 function renderMarkers() {
+  if (!activeExercise.landmarks) {
+    el("summary").textContent = markers.length
+      ? markers.length +
+        (markers.length === 1 ? " rep marked." : " reps marked.")
+      : "Manual review. Move to the start of a rep and select Mark rep at playhead.";
+  }
   el("markers").replaceChildren(
     ...markers.map((rep, index) => {
       const button = document.createElement("button");
@@ -479,10 +543,10 @@ function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (!samples.length || !el("pose").checked) return;
   const sample = samples[frameAt(samples, replay?.time ?? video.currentTime)];
-  if (!sample?.leg) {
+  if (!sample?.limb) {
     ctx.fillStyle = "#fff";
     ctx.font = Math.max(16, canvas.height / 25) + "px sans-serif";
-    const message = sample?.reason ?? "Leg unclear";
+    const message = sample?.reason ?? activeExercise.limb + " unclear";
     const baseline = canvas.height / 12;
     const height = Math.max(16, canvas.height / 25);
     ctx.fillStyle = "#101716";
@@ -497,7 +561,7 @@ function draw() {
     return;
   }
   ctx.beginPath();
-  sample.leg.points.forEach(([x, y], i) => {
+  sample.limb.points.forEach(([x, y], i) => {
     if (i) ctx.lineTo(x * canvas.width, y * canvas.height);
     else ctx.moveTo(x * canvas.width, y * canvas.height);
   });
@@ -510,13 +574,14 @@ el("camera").onclick = camera;
 el("record").onclick = record;
 el("stop").onclick = () => {
   el("stop").hidden = true;
+  status("Preparing replay…");
   recorder.stop();
 };
 el("open").onclick = () => el("file").click();
 el("file").onchange = (e) => {
   const file = e.target.files[0];
   e.target.value = "";
-  if (file) review(file, file.name);
+  if (file) review(file, file.name, selector.value);
 };
 el("mark").onclick = () => {
   markers.push({ start: replay?.time ?? video.currentTime, manual: true });
@@ -539,3 +604,28 @@ if (video.requestVideoFrameCallback) {
   };
   video.requestVideoFrameCallback(frame);
 }
+
+let openingForVoice = false;
+setupVoice(el("voice"), el("voice-status"), async (command) => {
+  if (command.action === "start") {
+    if (openingForVoice || el("open").disabled) return;
+    if (command.exercise) {
+      selector.value = command.exercise;
+      showSetup();
+    }
+    openingForVoice = true;
+    try {
+      if (!el("record").hidden || (await camera())) record();
+    } finally {
+      openingForVoice = false;
+    }
+  } else if (command.action === "end" && !el("stop").hidden) {
+    el("stop").click();
+  } else if (command.action === "replay" && !el("review").hidden) {
+    const marker = el("markers").children[command.number - 1];
+    if (marker) marker.click();
+    else
+      el("voice-status").textContent =
+        "Rep " + command.number + " is unavailable in this set.";
+  }
+});

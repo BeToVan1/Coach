@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 
-test("Save clip can be reopened when native video decoding fails", async (t) => {
+test("mixed exercise sets support native replay, decoder fallback and voice controls", async (t) => {
   const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
   t.after(() => server.close());
   const browser = await chromium.launch({
@@ -15,6 +15,22 @@ test("Save clip can be reopened when native video decoding fails", async (t) => 
   });
   t.after(() => browser.close());
   const page = await browser.newPage();
+  // Supply recognition results deterministically. Audio transcription belongs to the browser.
+  await page.addInitScript(() => {
+    window.SpeechRecognition = class {
+      start() {
+        this.onstart();
+        window.say = (transcript) =>
+          this.onresult({
+            resultIndex: 0,
+            results: [{ isFinal: true, 0: { transcript } }],
+          });
+      }
+      abort() {
+        this.onend();
+      }
+    };
+  });
   await page.goto(server.resolvedUrls.local[0]);
   await page.getByRole("button", { name: "Open camera" }).click();
   await page.getByRole("button", { name: "Start set" }).click();
@@ -37,6 +53,29 @@ test("Save clip can be reopened when native video decoding fails", async (t) => 
   for await (const chunk of stream) chunks.push(chunk);
   const original = Buffer.concat(chunks);
   assert.ok(original.length > 0);
+
+  // General review works without a pose model and keeps the recording's frame rate.
+  let modelRequests = 0;
+  await page.route("**/pose.task", (route) => {
+    modelRequests++;
+    return route.abort();
+  });
+  await page.locator("#exercise").selectOption("other");
+  await page.locator("#file").setInputFiles({
+    name: "lift.webm",
+    mimeType: "video/webm",
+    buffer: original,
+  });
+  await page
+    .getByRole("heading", { name: "Other exercise set review" })
+    .waitFor();
+  await ready.waitFor();
+  assert.ok(await page.locator("#video").isVisible());
+  await page.locator("#mark").click();
+  assert.equal(await page.locator("#summary").innerText(), "1 rep marked.");
+  assert.equal(modelRequests, 0);
+  await page.unroute("**/pose.task");
+  await page.locator("#exercise").selectOption("squat");
 
   // Loading a blob as a video fails, while FFmpeg still gets the original bytes.
   await page.evaluate(() => {
@@ -75,4 +114,37 @@ test("Save clip can be reopened when native video decoding fails", async (t) => 
   await page.waitForFunction(
     () => Number(document.querySelector("#frame-seek").value) > 0,
   );
+
+  // Use the same workout page to import a push-up set and record a manual lift.
+  await page.locator("#exercise").selectOption("push-up");
+  await page.locator("#file").setInputFiles({
+    name: "push-up.webm",
+    mimeType: "video/webm",
+    buffer: original,
+  });
+  await page.getByRole("heading", { name: "Push-up set review" }).waitFor();
+  await ready.waitFor({ timeout: 60000 });
+  assert.match(await page.locator("#summary").innerText(), /Arm unclear/);
+  await page.getByRole("button", { name: "Enable voice" }).click();
+  await page.evaluate(() => window.say("start a power clean set"));
+  await page.locator("#stop").waitFor();
+  assert.equal(await page.locator("#exercise").inputValue(), "power-clean");
+  await page.waitForFunction(
+    () => document.querySelector("video").currentTime > 0.5,
+  );
+  await page.evaluate(() => window.say("end set"));
+  await ready.waitFor();
+  assert.equal(
+    await page.locator("#review-title").innerText(),
+    "Power clean set review",
+  );
+  assert.equal(await page.locator("#markers button").count(), 0);
+  assert.ok(await page.locator("#overlay-control").isHidden());
+  await page.locator("#mark").click();
+  assert.match(await page.locator("#summary").innerText(), /1 rep marked/);
+  await page.evaluate(() => window.say("replay rep one"));
+  await page.waitForFunction(
+    () => Number(document.querySelector("#frame-seek").value) > 0,
+  );
+  await page.getByRole("button", { name: "Turn voice off" }).click();
 });

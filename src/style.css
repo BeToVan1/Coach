@@ -123,3 +123,18 @@ h2 {
 [hidden] {
   display: none !important;
 }
+
+select {
+  font: inherit;
+  padding: 8px;
+  border: 1px solid #405146;
+  border-radius: 8px;
+  background: #1c2823;
+  color: #e0ebdf;
+}
+#voice-title {
+  margin-top: 24px;
+}
+#voice-status {
+  margin-left: 8px;
+}
