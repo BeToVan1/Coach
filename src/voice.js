@@ -3,13 +3,17 @@ const numbers =
     " ",
   );
 
-export function parseCommand(transcript) {
-  const text = transcript
+function normalizeSpeech(transcript) {
+  return transcript
     .toLowerCase()
     .replace(/push[-‐‑]up/g, "push up")
-    .replace(/[.!?,]/g, "")
+    .replace(/[.!?,:;—–]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+export function parseCommand(transcript) {
+  const text = normalizeSpeech(transcript);
   const start =
     /^start (?:a |the )?(?:(squat|push ?up|power clean|other) )?set$/.exec(
       text,
@@ -46,9 +50,44 @@ export function setupVoice(button, feedback, run) {
   recognition.lang = "en-US";
   recognition.continuous = true;
   recognition.interimResults = false;
+  const standby = "Listening for “Hey Coach”.";
+  const commandWindowMs = 8000;
   let enabled = false;
+  let deadline = 0;
+  let wakeTimer;
+
+  function clearWake() {
+    clearTimeout(wakeTimer);
+    deadline = 0;
+  }
+
+  function hear(transcript) {
+    const text = normalizeSpeech(transcript);
+    if (!text) return;
+    const wake = /^hey coach(?: (.*))?$/.exec(text);
+    if (!wake && Date.now() >= deadline) return;
+    clearWake();
+    if (wake && !wake[1]) {
+      deadline = Date.now() + commandWindowMs;
+      feedback.textContent = "Listening for your command…";
+      wakeTimer = setTimeout(() => {
+        clearWake();
+        feedback.textContent = standby;
+      }, commandWindowMs);
+      return;
+    }
+    const command = parseCommand(wake ? wake[1] : text);
+    if (!command) {
+      feedback.textContent = "Command unclear. Say “Hey Coach” to try again.";
+      return;
+    }
+    feedback.textContent = standby;
+    run(command);
+  }
+
   function setEnabled(on) {
     enabled = on;
+    if (!on) clearWake();
     button.setAttribute("aria-pressed", String(on));
     button.textContent = on ? "Turn voice off" : "Enable voice";
   }
@@ -61,7 +100,7 @@ export function setupVoice(button, feedback, run) {
     }
   }
   recognition.onstart = () => {
-    if (enabled) feedback.textContent = "Listening for workout commands.";
+    if (enabled && !deadline) feedback.textContent = standby;
   };
   recognition.onend = () => {
     if (enabled) listen();
@@ -76,8 +115,7 @@ export function setupVoice(button, feedback, run) {
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const result = event.results[i];
       if (!result.isFinal) continue;
-      const command = parseCommand(result[0].transcript);
-      if (command) run(command);
+      hear(result[0].transcript);
     }
   };
   button.onclick = () => {

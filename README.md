@@ -32,7 +32,13 @@ Coach samples pose eight times per second. Each automatic rep takes at least 0.4
 
 ## Voice controls
 
-In a browser that supports speech recognition, select **Enable voice** and allow microphone access. Say **start set** for the selected exercise, **start a squat set**, **start a push-up set**, **start a power clean set**, or **end set**. After review, say **replay rep two** to play a numbered marker. **Turn voice off** ends listening. The browser may send microphone audio to its recognition service. Buttons work independently.
+Select **Enable voice** and allow microphone access. With the Coach page open and listening, say **“Hey Coach, start a push-up set.”** You can also say **“Hey Coach”** on its own. When the status reads **Listening for your command…**, give one command within eight seconds. Use the wake phrase again for each new command.
+
+- **“Hey Coach, start set”** records the selected exercise. You can also name a squat, push-up, or power clean set.
+- **“Hey Coach, end set”** finishes recording.
+- **“Hey Coach, replay rep two”** plays the second marker during review.
+
+**Turn voice off** stops listening. The wake phrase uses the browser’s speech recognition while the page is running. Depending on the browser, microphone audio may go to its speech service even while waiting for the wake phrase.
 
 ## Playback
 

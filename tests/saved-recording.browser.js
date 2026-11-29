@@ -127,11 +127,17 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
   assert.match(await page.locator("#summary").innerText(), /Arm unclear/);
   await page.getByRole("button", { name: "Enable voice" }).click();
   await page.evaluate(() => window.say("start a power clean set"));
+  assert.equal(await page.locator("#exercise").inputValue(), "push-up");
+  await page.evaluate(() => window.say("Hey Coach, start a power clean set."));
   await page.locator("#stop").waitFor();
   assert.equal(await page.locator("#exercise").inputValue(), "power-clean");
   await page.waitForFunction(
     () => document.querySelector("video").currentTime > 0.5,
   );
+  await page.evaluate(() => window.say("end set"));
+  assert.ok(await page.locator("#stop").isVisible());
+  await page.evaluate(() => window.say("Hey Coach."));
+  assert.match(await page.locator("#voice-status").innerText(), /your command/);
   await page.evaluate(() => window.say("end set"));
   await ready.waitFor();
   assert.equal(
@@ -142,7 +148,7 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
   assert.ok(await page.locator("#overlay-control").isHidden());
   await page.locator("#mark").click();
   assert.match(await page.locator("#summary").innerText(), /1 rep marked/);
-  await page.evaluate(() => window.say("replay rep one"));
+  await page.evaluate(() => window.say("Hey Coach, replay rep one"));
   await page.waitForFunction(
     () => Number(document.querySelector("#frame-seek").value) > 0,
   );
