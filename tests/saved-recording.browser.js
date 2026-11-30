@@ -115,7 +115,7 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
     () => Number(document.querySelector("#frame-seek").value) > 0,
   );
 
-  // Use the same workout page to import a push-up set and record a manual lift.
+  // Use the same workout page to import a push-up set and automatically analyze a power clean recording.
   await page.locator("#exercise").selectOption("push-up");
   await page.locator("#file").setInputFiles({
     name: "push-up.webm",
@@ -145,9 +145,10 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
     "Power clean set review",
   );
   assert.equal(await page.locator("#markers button").count(), 0);
-  assert.ok(await page.locator("#overlay-control").isHidden());
+  assert.ok(await page.locator("#overlay-control").isVisible());
+  assert.match(await page.locator("#summary").innerText(), /0 complete reps/);
   await page.locator("#mark").click();
-  assert.match(await page.locator("#summary").innerText(), /1 rep marked/);
+  assert.equal(await page.locator("#markers button").count(), 1);
   await page.evaluate(() => window.say("Hey Coach, replay rep one"));
   await page.waitForFunction(
     () => Number(document.querySelector("#frame-seek").value) > 0,

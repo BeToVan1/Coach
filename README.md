@@ -1,6 +1,6 @@
 # Coach
 
-Review workout sets on a laptop with a webcam or a saved video. Coach counts side-view squats and push-ups and lets you mark reps for any other exercise, including power cleans. Recordings contain video only and stay in the browser until you save them.
+Review workout sets on a laptop with a webcam or a saved video. Coach counts squats, push-ups and power cleans after recording. You can add rep markers for any exercise. Recordings contain video only and stay in the browser until you save them.
 
 ## Run locally
 
@@ -17,7 +17,7 @@ To run the saved-recording browser regression, install the test browser once wit
 
 ## First workout
 
-1. Choose an exercise before opening a video or starting a recording. Follow the framing hint. For automatic counting, begin at the top so the first rep has a visible start.
+1. Choose an exercise before opening a video or starting a recording. Follow the framing hint. For squats and push-ups, begin at the top. For power cleans, include the low setup before the first pull.
 2. Select **Open camera**, **Start set**, then **End set**. You can also use **Open video** to review a saved set under the selected exercise.
 3. Select a numbered rep to replay it. Use **Half speed** to inspect the movement. In manual mode, seek to the beginning of each rep and select **Mark rep at playhead**. You can also add markers for missed automatic reps.
 4. **Save clip** downloads the original recording. Starting another set or leaving the page clears the current review and its markers.
@@ -26,9 +26,12 @@ To run the saved-recording browser regression, install the test browser once wit
 | --- | --- | --- |
 | Squat | Hip, knee and ankle on the more visible side | Knee angle ≥158°, then ≤112°, then ≥158° |
 | Push-up | Shoulder, elbow and wrist on the more visible side | Elbow angle ≥155°, then ≤100°, then ≥155° |
-| Power clean or other exercise | Manual replay | Mark each rep at the playhead |
+| Power clean (experimental) | Wrist, elbow, shoulder, hip, knee and ankle on a visible side | Low setup near the knees, pull, front-rack catch above parallel, then a standing finish in the rack |
+| Other exercise | Manual replay | Mark each rep at the playhead |
 
-Coach samples pose eight times per second. Each automatic rep takes at least 0.45 seconds from the last extended sample to the return. All three landmarks on one side must be in frame with visibility of at least 0.65. Gaps of more than 0.4 seconds between reliable samples reset the sequence. The thresholds are initial counting heuristics. Compare the count with your own recordings before relying on it. Manual power-clean review has no automatic bar tracking or technique scoring.
+For squats and push-ups, Coach samples pose eight times per second. Each rep takes at least 0.45 seconds from the last extended sample to the return. All three landmarks on one side must be in frame with visibility of at least 0.65. Gaps of more than 0.4 seconds between reliable samples reset the sequence. The thresholds are initial counting heuristics. Compare the count with your own recordings before relying on it.
+
+For power cleans, Coach targets 16 samples per second and uses wrist position as a proxy for the bar. Frame the whole body and keep the near wrist and elbow visible during the catch. A complete rep needs an observed pull, a shoulder-height catch with bent knees, and at least 0.1 seconds of visible standing finish. A gap longer than 0.25 seconds resets the sequence. These are initial pose-based estimates. Occlusion, very shallow catches and unusual camera angles can cause misses. Review the numbered markers and add missed reps at the playhead.
 
 ## Voice controls
 
@@ -42,9 +45,9 @@ Select **Enable voice** and allow microphone access. With the Coach page open an
 
 ## Playback
 
-For new webcam sets, Coach captures timestamped images alongside the video and analyzes those images directly. If playback fails, the replay controls use the captured images at about eight frames per second. Save Clip still exports the browser recording.
+For new webcam sets, Coach captures timestamped images alongside the video and analyzes those images directly. If playback fails, the replay controls use the captured images at the exercise’s sampling rate. Save Clip still exports the browser recording.
 
-If the browser cannot decode or seek a saved WebM, Coach uses local FFmpeg to read images directly from the file for analysis and eight-frame-per-second replay. For other formats it tries a silent WebM conversion first and can also use image replay if playback fails. Save Clip downloads the original file, including when conversion fails.
+If the browser cannot decode or seek a saved WebM, Coach uses local FFmpeg to read images directly from the file for analysis and sampled replay. For other formats it tries a silent WebM conversion first and can also use image replay if playback fails. Save Clip downloads the original file, including when conversion fails.
 
 The first milestone covers recording and replay. Voice food logging and target-hardware benchmarks are future milestones.
 

@@ -1,3 +1,5 @@
+import { measurePowerClean, countPowerCleans } from "./power-clean.js";
+
 export const exercises = {
   squat: {
     name: "Squat",
@@ -29,7 +31,16 @@ export const exercises = {
   "power-clean": {
     name: "Power clean",
     setup:
-      "Frame your whole lift, including the bar. Mark each rep during replay.",
+      "Frame your whole body from the side or a slight angle. Start with hands at or below the knees and keep your wrists and legs visible through the catch and stand.",
+    framesPerSecond: 16,
+    measure: measurePowerClean,
+    count: countPowerCleans,
+    limb: "Body",
+    outside: "Wrist, elbow, shoulder, hip, knee or ankle outside frame",
+    landmarks: [
+      [15, 13, 11, 23, 25, 27],
+      [16, 14, 12, 24, 26, 28],
+    ],
   },
   other: {
     name: "Other exercise",

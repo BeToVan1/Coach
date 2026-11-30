@@ -11,7 +11,7 @@ const canvas = el("overlay");
 const status = (message) => {
   el("status").textContent = message;
 };
-const interval = 0.125;
+const sampleInterval = (exercise) => 1 / (exercise.framesPerSecond ?? 8);
 let stream,
   recorder,
   clipUrl,
@@ -172,7 +172,7 @@ function record() {
       }
     };
     recorder.start();
-    finishCapture = captureFrames(video, interval);
+    finishCapture = captureFrames(video, sampleInterval(exercises[exerciseId]));
     selector.disabled = el("open").disabled = true;
     el("record").hidden = true;
     el("stop").hidden = false;
@@ -223,6 +223,7 @@ async function createTracker() {
 async function review(blob, name, exerciseId, capture) {
   reset();
   activeExercise = exercises[exerciseId];
+  const interval = sampleInterval(activeExercise);
   el("review-title").textContent = activeExercise.name + " set review";
   el("overlay-control").hidden = !activeExercise.landmarks;
   const id = generation;
@@ -336,7 +337,7 @@ async function review(blob, name, exerciseId, capture) {
         const result = model.detectForVideo(reader, time * 1000);
         frames.push({
           time,
-          ...measureJoint(
+          ...(activeExercise.measure ?? measureJoint)(
             result.landmarks[0],
             reader.videoWidth,
             reader.videoHeight,
@@ -367,9 +368,10 @@ function finishManualReview() {
 
 function finishAnalysis(frames) {
   samples = frames;
-  markers = countReps(samples, activeExercise);
+  markers = (activeExercise.count ?? countReps)(samples, activeExercise);
   const missed = samples.filter((sample) => !sample.limb).length;
   const tempos = markers
+    .filter((rep) => rep.bottom !== undefined)
     .map((rep) => rep.bottom - rep.start)
     .sort((a, b) => a - b);
   const mid = Math.floor(tempos.length / 2);
@@ -377,8 +379,8 @@ function finishAnalysis(frames) {
     tempos.length % 2 ? tempos[mid] : (tempos[mid - 1] + tempos[mid]) / 2;
   el("summary").textContent =
     markers.length +
-    " complete reps." +
-    (markers.length ? " Median descent " + median.toFixed(1) + " s." : "") +
+    (markers.length === 1 ? " complete rep." : " complete reps.") +
+    (tempos.length ? " Median descent " + median.toFixed(1) + " s." : "") +
     (missed
       ? " " +
         activeExercise.limb +
@@ -386,15 +388,19 @@ function finishAnalysis(frames) {
         Math.round((missed / frames.length) * 100) +
         "% of samples."
       : "");
+  if (activeExercise === exercises["power-clean"]) {
+    el("summary").textContent +=
+      " Counts a low start, pull, shoulder catch and standing finish. Use the playhead to mark a missed rep.";
+  }
   if (!markers.length || missed) {
     let minimum = Infinity,
       maximum = -Infinity;
     const missing = new Map();
     for (const { limb, reason } of samples) {
-      if (limb) {
+      if (limb && Number.isFinite(limb.angle)) {
         minimum = Math.min(minimum, limb.angle);
         maximum = Math.max(maximum, limb.angle);
-      } else missing.set(reason, (missing.get(reason) ?? 0) + 1);
+      } else if (reason) missing.set(reason, (missing.get(reason) ?? 0) + 1);
     }
     if (maximum >= 0) {
       el("summary").textContent +=
@@ -483,7 +489,7 @@ async function reviewFrames(capture, id, source) {
       const result = model.detectForVideo(image, frame.time * 1000);
       frames.push({
         time: frame.time,
-        ...measureJoint(
+        ...(activeExercise.measure ?? measureJoint)(
           result.landmarks[0],
           capture.width,
           capture.height,
@@ -515,7 +521,9 @@ function renderMarkers() {
       button.textContent = "Rep " + (index + 1);
       button.title = rep.manual
         ? "Manual marker"
-        : "Descent " + (rep.bottom - rep.start).toFixed(1) + " s";
+        : rep.catchTime !== undefined
+          ? "Catch at " + rep.catchTime.toFixed(2) + " s"
+          : "Descent " + (rep.bottom - rep.start).toFixed(1) + " s";
       button.onclick = () => {
         if (replay) {
           replay.seek(rep.start);
