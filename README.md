@@ -38,7 +38,7 @@ Select **Enable voice** and allow microphone access. With the Coach page open an
 - **“Hey Coach, end set”** finishes recording.
 - **“Hey Coach, replay rep two”** plays the second marker during review.
 
-**Turn voice off** stops listening. The wake phrase uses the browser’s speech recognition while the page is running. Depending on the browser, microphone audio may go to its speech service even while waiting for the wake phrase.
+**Turn voice off** stops listening. The wake phrase uses the browser’s speech recognition while the page is running. The browser may send audio to its speech service while listening. If the browser reports a network error or lacks speech recognition, Coach switches to its local English recognizer. Allow microphone access if prompted and wait for **Listening on this device** before speaking. On-device recognition processes audio locally. The first dev start or build downloads and checksum-verifies the approximately 41 MB [Vosk English model](https://alphacephei.com/vosk/models). Subsequent runs reuse the file.
 
 ## Playback
 

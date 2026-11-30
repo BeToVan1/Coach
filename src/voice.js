@@ -41,18 +41,8 @@ export function parseCommand(transcript) {
 export function setupVoice(button, feedback, run) {
   const Recognition =
     window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition) {
-    button.disabled = true;
-    feedback.textContent = "Voice commands are unavailable in this browser.";
-    return;
-  }
-  const recognition = new Recognition();
-  recognition.lang = "en-US";
-  recognition.continuous = true;
-  recognition.interimResults = false;
-  const standby = "Listening for “Hey Coach”.";
+  let standby = "Listening for “Hey Coach”.";
   const commandWindowMs = 8000;
-  let enabled = false;
   let deadline = 0;
   let wakeTimer;
 
@@ -85,45 +75,108 @@ export function setupVoice(button, feedback, run) {
     run(command);
   }
 
-  function setEnabled(on) {
-    enabled = on;
-    if (!on) clearWake();
-    button.setAttribute("aria-pressed", String(on));
-    button.textContent = on ? "Turn voice off" : "Enable voice";
+  let session;
+  let recognition;
+  let preferLocal = !Recognition;
+  function stop(message) {
+    const native = recognition;
+    recognition = null;
+    session?.abort();
+    session = null;
+    native?.abort();
+    clearWake();
+    button.setAttribute("aria-pressed", "false");
+    button.textContent = "Enable voice";
+    feedback.textContent = message;
   }
-  function listen() {
+
+  async function listenLocally(signal) {
+    preferLocal = true;
+    clearWake();
+    const native = recognition;
+    recognition = null;
+    native?.abort();
+    standby = "Listening on this device for “Hey Coach”.";
+    feedback.textContent =
+      "Starting on-device voice. Allow microphone access if prompted…";
+    if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
+      stop(
+        "On-device voice requires a browser with microphone support. Open Coach on localhost or HTTPS in Chrome or Edge.",
+      );
+      return;
+    }
+    const fail = (message) => {
+      if (!signal.aborted) stop(message);
+    };
     try {
-      recognition.start();
-    } catch {
-      setEnabled(false);
-      feedback.textContent = "Voice could not start. Try enabling it again.";
+      const { startLocalVoice } = await import("./local-voice.js");
+      if (signal.aborted) return;
+      await startLocalVoice({
+        signal,
+        onReady: () => {
+          if (!signal.aborted) feedback.textContent = standby;
+        },
+        onText: hear,
+        onError: fail,
+      });
+    } catch (error) {
+      if (error.name === "NotAllowedError")
+        fail(
+          "Microphone access was denied. Allow the microphone for Coach, then enable voice again.",
+        );
+      else if (
+        error.name === "NotFoundError" ||
+        error.name === "NotReadableError"
+      )
+        fail(
+          "Could not open the microphone. Check your input device and enable voice again.",
+        );
+      else
+        fail(
+          "On-device voice could not start. Restart Coach, then enable voice again.",
+        );
     }
   }
-  recognition.onstart = () => {
-    if (enabled && !deadline) feedback.textContent = standby;
-  };
-  recognition.onend = () => {
-    if (enabled) listen();
-  };
-  recognition.onerror = ({ error }) => {
-    if (!enabled || error === "no-speech") return;
-    setEnabled(false);
-    feedback.textContent = "Voice stopped (" + error + ").";
-  };
-  recognition.onresult = (event) => {
-    if (!enabled) return;
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const result = event.results[i];
-      if (!result.isFinal) continue;
-      hear(result[0].transcript);
-    }
-  };
+
   button.onclick = () => {
-    setEnabled(!enabled);
-    if (enabled) listen();
-    else {
-      recognition.abort();
-      feedback.textContent = "Voice is off.";
-    }
+    if (session) return stop("Voice is off.");
+    session = new AbortController();
+    const { signal } = session;
+    button.setAttribute("aria-pressed", "true");
+    button.textContent = "Turn voice off";
+    if (preferLocal) return listenLocally(signal);
+
+    const native = new Recognition();
+    recognition = native;
+    native.lang = "en-US";
+    native.continuous = true;
+    native.interimResults = false;
+    const start = () => {
+      try {
+        native.start();
+      } catch {
+        listenLocally(signal);
+      }
+    };
+    native.onstart = () => {
+      if (recognition === native && !deadline) feedback.textContent = standby;
+    };
+    native.onend = () => {
+      if (recognition === native) start();
+    };
+    native.onerror = ({ error }) => {
+      if (recognition !== native || error === "no-speech") return;
+      if (error === "network" || error === "service-not-allowed")
+        listenLocally(signal);
+      else stop("Voice stopped (" + error + ").");
+    };
+    native.onresult = (event) => {
+      if (recognition !== native) return;
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        if (result.isFinal) hear(result[0].transcript);
+      }
+    };
+    start();
   };
 }
