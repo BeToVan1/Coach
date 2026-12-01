@@ -95,7 +95,7 @@ function cleanFeedback(reps) {
 }
 
 function frontRackMoment(item) {
-  const { rep, frames, number } = item;
+  const { rep, frames } = item;
   // Inspect the early receiving position after turnover. Require a short run
   // from the same arm before interpreting its height in the image.
   const start = rep.catchTime + 0.1;
@@ -132,11 +132,24 @@ function frontRackMoment(item) {
           ? "below the shoulder"
           : "above the shoulder";
     const side = middle.arm.side;
-    const cue = lowElbow
-      ? `On rep ${number}, your ${side} elbow stayed low in the first part of the catch. On the next clean, turn your elbows forward as the bar meets your shoulders. Watch whether the elbow comes up as the bar settles.`
-      : lowWrist
-        ? `On rep ${number}, your ${side} wrist stayed below shoulder height just after the catch. Check at half speed that the bar reaches the front of your shoulders as your elbows come through.`
-        : `On rep ${number}, your ${side} wrist was ${wristHeight} and your elbow was ${elbowHeight}. Keep your elbows forward as you stand. Use the replay to check elbow height and the feel of the bar on your shoulders to check support.`;
+    let takeaway, cue;
+    if (lowElbow) {
+      takeaway = `Your ${side} elbow stayed low as you received the bar.`;
+      cue =
+        "Bring your elbows through as the bar meets your shoulders. Replay the catch and check whether your upper arm comes closer to level before you start standing.";
+    } else if (lowWrist) {
+      takeaway = `Your ${side} wrist stayed below shoulder height at the catch. Check where the bar lands.`;
+      cue =
+        "On the next rep, bring your elbows forward and feel for the bar settling on the fronts of your shoulders. On replay, check that it reaches that shelf before you stand.";
+    } else if (middle.arm.elbowBelowShoulder <= 0.15) {
+      takeaway = `Your ${side} elbow is up in this frame. Keep that position as you stand.`;
+      cue =
+        "Let the bar rest on the fronts of your shoulders and think “elbows forward” as you stand. Replay from the catch and look for your elbow to rise with your shoulder through the finish.";
+    } else {
+      takeaway = `Your ${side} elbow is below your shoulder in this frame. Check the next few frames for the turnover.`;
+      cue =
+        "If the elbow comes up as the bar settles, repeat that timing. If it stays down as you stand, aim to bring your elbows forward as the bar meets your shoulders.";
+    }
     return {
       ...moment(
         item,
@@ -145,6 +158,7 @@ function frontRackMoment(item) {
         `${side === "left" ? "Left" : "Right"} arm · Elbow ${elbowHeight}, wrist ${wristHeight}. The ring marks the wrist and the dashed line marks shoulder height. Wrist bend is unclear from these landmarks.`,
       ),
       joint: "elbow",
+      takeaway,
       cue,
       needsAttention: lowElbow || lowWrist,
     };
@@ -319,8 +333,9 @@ export function coachSet(exercise, frames, markers) {
     const feedback = cleanFeedback(reliable);
     const racks = reliable.map(frontRackMoment).filter(Boolean);
     feedback.evidence.push(...racks);
-    feedback.frontRack = racks.length
-      ? (racks.find((m) => m.needsAttention) ?? racks[0]).cue
+    const focus = racks.find((m) => m.needsAttention) ?? racks[0];
+    feedback.frontRack = focus
+      ? `Rep ${markers.indexOf(focus.rep) + 1} · ${focus.takeaway} ${focus.cue}`
       : "The arm was unclear during the catch. Film slightly ahead of a side view so the near shoulder, elbow and wrist stay visible past the plate.";
     return feedback;
   }

@@ -153,6 +153,14 @@ test("front-rack advice uses a sustained same-side view and distinguishes elbow 
     f.arm.wristBelowShoulder = 0.25;
   });
   assert.match(assess().frontRack, /right wrist stayed below/);
+  for (const f of frames) {
+    f.arm.angle = 51;
+    f.arm.wristBelowShoulder = -0.25;
+    f.arm.elbowBelowShoulder = 0.04;
+  }
+  const highRack = assess().evidence.find((m) => m.joint === "elbow");
+  assert.match(highRack.takeaway, /right elbow is up/);
+  assert.match(highRack.cue, /rise with your shoulder/);
   frames.forEach((f, i) => {
     f.arm.side = i % 2 ? "left" : "right";
   });

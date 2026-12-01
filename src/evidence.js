@@ -187,7 +187,20 @@ export async function showEvidence({
     seek.className = "outline";
     seek.textContent = `View at ${moment.time.toFixed(2)} s`;
     seek.onclick = () => jump(moment);
-    caption.append(title, detail, seek);
+    caption.append(title);
+    if (moment.takeaway) {
+      const takeaway = document.createElement("b");
+      takeaway.textContent = moment.takeaway;
+      const cue = document.createElement("p");
+      cue.textContent = moment.cue;
+      const measurements = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Measurement and markings";
+      measurements.append(summary, detail);
+      caption.append(takeaway, cue, seek, measurements);
+    } else {
+      caption.append(detail, seek);
+    }
     item.append(caption);
     labelFrame(item, markers);
     list.append(item);
