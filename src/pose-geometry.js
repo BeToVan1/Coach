@@ -5,9 +5,14 @@ export function visibleSide(landmarks, exercise) {
     side.every((p) => p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1),
   );
   if (!inFrame.length) return { reason: exercise.outside };
-  const score = (side) => Math.min(...side.map((p) => p.visibility ?? 0));
+  const score = (side) =>
+    Math.min(
+      ...side.map(
+        (p, i) => (p.visibility ?? 0) - (exercise.visibility?.[i] ?? 0.65),
+      ),
+    );
   const points = inFrame.sort((a, b) => score(b) - score(a))[0];
-  if (score(points) < 0.65) return { reason: "Low landmark visibility" };
+  if (score(points) < 0) return { reason: "Low landmark visibility" };
   return { points };
 }
 

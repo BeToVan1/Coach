@@ -69,3 +69,45 @@ test("same-side landmarks locate the rack and reject low-confidence or clipped w
   landmarks[16].x = -0.1;
   assert.equal(measure().limb, null);
 });
+
+test("an obscured ankle can preserve a pull but cannot verify a catch or finish", () => {
+  const landmarks = [];
+  const coords = [
+    [0.55, 0.72],
+    [0.54, 0.58],
+    [0.55, 0.38],
+    [0.5, 0.6],
+    [0.55, 0.72],
+    [0.5, 0.9],
+  ];
+  const visibility = [0.8, 0.3, 0.99, 0.99, 0.5, 0.2];
+  clean.landmarks[1].forEach((id, i) => {
+    const [x, y] = coords[i];
+    landmarks[id] = { x, y, visibility: visibility[i] };
+  });
+  const measure = () => clean.measure(landmarks, 360, 640, clean);
+  const setup = measure();
+  assert.ok(setup.low);
+  landmarks[16].y = 0.54;
+  const pull = measure();
+  assert.ok(pull.pull);
+  assert.equal(count([setup, pull, catchPose, ...finish]).length, 1);
+  landmarks[16].y = 0.38;
+  const partialRack = measure();
+  assert.equal(count([setup, pull, partialRack, ...finish]).length, 0);
+  assert.equal(
+    count([setup, pull, catchPose, partialRack, partialRack, partialRack])
+      .length,
+    0,
+  );
+});
+test("brief rack jitter preserves the catch, but earns no standing time", () => {
+  const near = { ...stand, rack: false, nearRack: true };
+  assert.equal(count([low, rising, catchPose, near, ...finish]).length, 1);
+  assert.equal(
+    count([low, rising, catchPose, ...Array(7).fill(near), ...finish]).length,
+    0,
+  );
+  assert.equal(count([low, rising, catchPose, stand, near, stand]).length, 0);
+  assert.equal(count([low, rising, catchPose, stand, null, stand]).length, 0);
+});
