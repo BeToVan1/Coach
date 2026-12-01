@@ -60,6 +60,7 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
     modelRequests++;
     return route.abort();
   });
+  await page.getByRole("button", { name: "Next set", exact: true }).click();
   await page.locator("#exercise").selectOption("other");
   await page.locator("#file").setInputFiles({
     name: "lift.webm",
@@ -76,7 +77,11 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
     await page.locator("#observation").innerText(),
     /manual markers/,
   );
+  await page.locator("#nav-setup").click();
+  await page.locator("#nav-feedback").click();
+  assert.equal(await page.locator("#markers button").count(), 1);
   await page.unroute("**/pose.task");
+  await page.getByRole("button", { name: "Next set", exact: true }).click();
   await page.locator("#exercise").selectOption("squat");
 
   // Loading a blob as a video fails, while FFmpeg still gets the original bytes.
@@ -118,6 +123,7 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
   );
 
   // Use the same workout page to import a push-up set and automatically analyze a power clean recording.
+  await page.getByRole("button", { name: "Next set", exact: true }).click();
   await page.locator("#exercise").selectOption("push-up");
   await page.locator("#file").setInputFiles({
     name: "push-up.webm",

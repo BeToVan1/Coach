@@ -2,86 +2,185 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#203fae" />
     <title>Coach · Set coaching</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
-  <body>
-    <main>
-      <header><strong>Coach</strong><span>Workout studio</span></header>
-      <h1>Set coaching</h1>
-      <div class="actions">
-        <label for="exercise">Exercise for next set</label>
-        <select id="exercise" aria-describedby="setup"></select>
+  <body data-view="setup">
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="i-grid" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="7" height="7" rx="1" />
+        <rect x="14" y="3" width="7" height="7" rx="1" />
+        <rect x="3" y="14" width="7" height="7" rx="1" />
+        <rect x="14" y="14" width="7" height="7" rx="1" />
+      </symbol>
+      <symbol id="i-cam" viewBox="0 0 24 24">
+        <rect x="2" y="5" width="14" height="14" rx="3" />
+        <path d="m16 10 6-3v10l-6-3" />
+      </symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24">
+        <path d="M3 18h18M4 14l4-4 4 2 6-8" />
+      </symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24">
+        <rect x="9" y="3" width="6" height="12" rx="3" />
+        <path d="M6 11v1a6 6 0 0 0 12 0v-1M12 18v3m-3 0h6" />
+      </symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24">
+        <path d="M3 7V5h6l3 3h9v11H3z" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24">
+        <path d="M7 4.5 20 12 7 19.5z" fill="currentColor" stroke="none" />
+      </symbol>
+    </svg>
+    <aside class="rail">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span
+        >Coach<span>.</span>
       </div>
-      <p id="setup"></p>
+      <nav aria-label="Workout">
+        <button id="nav-setup" aria-current="page">
+          <svg class="icon" aria-hidden="true"><use href="#i-grid" /></svg>Set
+          up</button
+        ><button id="nav-record">
+          <svg class="icon" aria-hidden="true"><use href="#i-cam" /></svg
+          >Record</button
+        ><button id="nav-feedback" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg
+          >Feedback
+        </button>
+      </nav>
+      <div class="voice-dock">
+        <svg class="icon" aria-hidden="true"><use href="#i-mic" /></svg
+        ><button id="voice" aria-pressed="false" aria-describedby="voice-info">
+          Enable voice
+        </button>
+      </div>
+    </aside>
+    <main>
+      <header>
+        <div class="topline">
+          <span class="eyebrow" id="discipline">Bodybuilding</span
+          ><button id="next-set" class="outline" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg
+            >Next set
+          </button>
+        </div>
+        <h1 id="page-title">Set up your lift</h1>
+      </header>
       <p id="status" role="status">
         Open your camera or choose a recorded set.
       </p>
-      <section id="coaching" hidden aria-labelledby="coaching-title">
-        <h2 id="coaching-title"></h2>
-        <p id="observation"></p>
-        <h3>Next set</h3>
-        <p id="cue"></p>
-        <button id="watch-cue" class="secondary" hidden></button>
-      </section>
-      <section id="stage" aria-label="Workout video">
-        <video id="video" playsinline muted></video
-        ><img hidden id="frame" alt="Webcam replay frame" /><canvas
-          id="overlay"
-        ></canvas>
-        <span id="placeholder">Camera preview</span>
-      </section>
-      <div class="actions">
-        <button id="camera">Open camera</button
-        ><button id="record" hidden>Start set</button
-        ><button id="stop" hidden>End set</button>
-        <button id="open" class="secondary">Open video</button
-        ><input hidden id="file" type="file" accept="video/*" />
-        <a id="save" hidden>Save clip</a>
+      <div class="workspace">
+        <section class="media" aria-labelledby="review-title">
+          <div id="stage" aria-label="Workout video">
+            <video id="video" playsinline muted></video
+            ><img hidden id="frame" alt="Workout replay frame" /><canvas
+              id="overlay"
+            ></canvas>
+            <div id="placeholder">
+              <div class="viewfinder">
+                <svg class="icon" aria-hidden="true"><use href="#i-cam" /></svg>
+              </div>
+              <span>Camera is off</span>
+            </div>
+            <span id="record-badge" hidden>Recording</span>
+          </div>
+          <div class="media-caption">
+            <h2 id="review-title">Camera preview</h2>
+            <span id="media-time"></span>
+          </div>
+          <div id="frame-controls" class="frame-controls" hidden>
+            <button id="frame-play">Play</button
+            ><input
+              type="range"
+              id="frame-seek"
+              aria-label="Replay position"
+              min="0"
+              step="0.01"
+              value="0"
+            />
+          </div>
+        </section>
+        <section class="setup-panel card" id="setup-panel">
+          <label id="exercise-label" for="exercise" class="eyebrow"
+            >Exercise for next set</label
+          ><select id="exercise" aria-describedby="setup"></select>
+          <h2 id="setup-title">Camera position</h2>
+          <p id="setup"></p>
+          <div class="actions">
+            <button id="camera" class="primary">
+              <svg class="icon" aria-hidden="true"><use href="#i-cam" /></svg
+              >Open camera</button
+            ><button id="record" class="primary" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg
+              >Start set</button
+            ><button id="stop" class="stop" hidden>End set</button
+            ><button id="open" class="outline">
+              <svg class="icon" aria-hidden="true"><use href="#i-folder" /></svg
+              >Open video</button
+            ><input hidden id="file" type="file" accept="video/*" />
+          </div>
+        </section>
+        <section id="coaching" hidden aria-label="Set coaching">
+          <article class="metric">
+            <div class="metric-label">
+              <svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg
+              ><span id="metric-label">Set observation</span>
+            </div>
+            <strong id="metric-value" hidden></strong>
+            <p id="observation"></p>
+          </article>
+          <article class="card cue-card">
+            <div class="eyebrow">Next-set cue</div>
+            <h2 id="coaching-title"></h2>
+            <p id="cue"></p>
+            <button id="watch-cue" class="primary" hidden></button>
+          </article>
+        </section>
       </div>
-      <section id="review" hidden>
-        <div class="heading">
-          <h2 id="review-title">Replay</h2>
-          <label id="overlay-control"
-            ><input id="pose" type="checkbox" checked /> Pose overlay</label
-          >
+      <section id="review" hidden aria-label="Replay controls">
+        <div class="rep-strip">
+          <div class="rep-line">
+            <h2 id="rep-count" class="eyebrow">Rep markers</h2>
+            <div id="markers"></div>
+            <span id="no-markers">No markers yet</span>
+          </div>
+          <div id="phase-row" hidden>
+            <h3 id="phase-title" class="eyebrow"></h3>
+            <div id="phases"></div>
+          </div>
         </div>
-        <div id="frame-controls" class="actions" hidden>
-          <button id="frame-play">Play</button
-          ><input
-            type="range"
-            id="frame-seek"
-            aria-label="Replay position"
-            min="0"
-            step="0.01"
-            value="0"
-          />
+        <div class="review-tools">
+          <div class="actions">
+            <label id="overlay-control"
+              ><input id="pose" type="checkbox" checked /> Pose overlay</label
+            ><button class="outline" id="speed">Half speed</button
+            ><button class="outline" id="mark">Mark rep at playhead</button>
+          </div>
         </div>
         <details id="tracking">
           <summary>Rep count and tracking details</summary>
           <p id="summary"></p>
         </details>
-        <div id="markers"></div>
-        <div class="actions">
-          <button class="secondary" id="speed">Half speed</button
-          ><button class="secondary" id="mark">Mark rep at playhead</button>
-        </div>
       </section>
-      <section aria-labelledby="voice-title">
-        <h2 id="voice-title">Hands-free controls</h2>
-        <p>
-          Say “Hey Coach, start a push-up set” or say “Hey Coach”, pause, then
-          say “end set” or “replay rep two”. While voice is enabled, your
-          browser may send microphone audio to its speech service, including
-          while it listens for “Hey Coach”. If that service is unreachable,
-          Coach switches to on-device recognition.
-        </p>
-        <button id="voice" class="secondary" aria-pressed="false">
-          Enable voice
-        </button>
+      <a id="save" hidden download>Save clip</a>
+      <footer>
         <span id="voice-status" role="status"></span>
-      </section>
+        <details>
+          <summary>Voice controls and microphone use</summary>
+          <p id="voice-info">
+            Say “Hey Coach, start a push-up set”, “Hey Coach, end set”, or “Hey
+            Coach, replay rep two”. While voice is enabled, your browser may
+            send microphone audio to its speech service, including while waiting
+            for the wake phrase. If that service is unreachable, Coach switches
+            to on-device recognition.
+          </p>
+        </details>
+      </footer>
     </main>
     <script type="module" src="/src/app.js"></script>
   </body>

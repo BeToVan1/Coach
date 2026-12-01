@@ -84,6 +84,8 @@ export function framePlayer(frames, image, slider, toggle, onSeek) {
     },
     seek,
     play,
+    pause,
+    duration,
     dispose() {
       pause();
       image.removeAttribute("src");

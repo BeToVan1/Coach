@@ -9,8 +9,16 @@ function cleanFeedback(reps) {
       const deeper =
         (frame.rack || frame.nearRack) && catchAngle - frame.kneeAngle >= 18;
       if (deeper && previous && frame.time - previous.time <= 0.13) {
+        const extraBend = Math.round(
+          catchAngle - Math.max(previous.kneeAngle, frame.kneeAngle),
+        );
         return {
-          observation: `On rep ${number}, your knees continued to bend after the catch. The camera measured about ${Math.round(catchAngle - Math.max(previous.kneeAngle, frame.kneeAngle))}° more bend before you stood up.`,
+          headline: "Drive up from the catch.",
+          metric: {
+            label: "Extra knee bend after catch",
+            value: `${extraBend}°`,
+          },
+          observation: `On rep ${number}, your knees continued to bend after the catch. The camera measured about ${extraBend}° more bend before you stood up.`,
           cue: "Meet the bar with your elbows through, let your legs absorb the catch, then drive up with your chest and elbows rising together.",
           time: rep.catchTime,
           moment: "Watch the catch",
@@ -30,6 +38,11 @@ function cleanFeedback(reps) {
     );
   if (slower)
     return {
+      headline: "Recover with the rack.",
+      metric: {
+        label: "Catch to stand",
+        value: `${recovery(slower).toFixed(1)} s`,
+      },
       observation: `From the catch to standing, rep ${slower.number} took about ${recovery(slower).toFixed(1)} s versus ${recovery(first).toFixed(1)} s on rep ${first.number}.`,
       cue: "On the next set, settle the bar on your shoulders, keep your elbows up and drive through the floor. Aim for the same smooth recovery each rep.",
       time: slower.rep.catchTime,
@@ -37,6 +50,11 @@ function cleanFeedback(reps) {
     };
   const { rep, number } = first;
   return {
+    headline: "Finish the recovery.",
+    metric: {
+      label: "Catch to stand",
+      value: `${(rep.end - rep.catchTime).toFixed(1)} s`,
+    },
     observation: `On rep ${number}, I saw you receive the clean with bent knees and stand up with your hands still at shoulder height. The catch-to-stand took about ${(rep.end - rep.catchTime).toFixed(1)} s.`,
     cue: "Repeat that sequence. Turn your elbows through as you receive the bar and keep the rack in place until you finish standing.",
     time: rep.catchTime,
@@ -56,6 +74,11 @@ function strengthFeedback(exercise, reps) {
     const change = depth(later) - depth(first);
     if (change >= 15)
       return {
+        headline: "Repeat your depth.",
+        metric: {
+          label: "Difference at the bottom",
+          value: `${Math.round(change)}°`,
+        },
         observation: `At the bottom of rep ${later.number}, your ${exercise.joint} showed about ${Math.round(change)}° less bend than on rep ${first.number}.`,
         cue: squat
           ? "Choose a comfortable squat depth you can repeat. Lower under control and use the first rep as your depth reference."
@@ -68,6 +91,11 @@ function strengthFeedback(exercise, reps) {
       descent(later) <= 0.7 * descent(first)
     )
       return {
+        headline: "Control the descent.",
+        metric: {
+          label: "Later rep descent",
+          value: `${descent(later).toFixed(1)} s`,
+        },
         observation: `You lowered for about ${descent(first).toFixed(1)} s on rep ${first.number} and ${descent(later).toFixed(1)} s on rep ${later.number}.`,
         cue: squat
           ? "Give the last few squats the same controlled descent as the first. Pick a rhythm you can carry through the whole set."
@@ -81,6 +109,11 @@ function strengthFeedback(exercise, reps) {
     const fastest = Math.min(...times);
     const slowest = Math.max(...times);
     return {
+      headline: "Set your rhythm.",
+      metric: {
+        label: "Lowering time",
+        value: `${fastest.toFixed(1)}–${slowest.toFixed(1)} s`,
+      },
       observation: `Across ${reps.length} tracked reps, your lowering phase ranged from about ${fastest.toFixed(1)} to ${slowest.toFixed(1)} s.`,
       cue: squat
         ? "Pick a lowering rhythm and a comfortable depth for the first squat. Aim to repeat both on the last rep."
@@ -90,6 +123,8 @@ function strengthFeedback(exercise, reps) {
     };
   }
   return {
+    headline: "Repeat the first rep.",
+    metric: { label: "Lowering time", value: `${descent(first).toFixed(1)} s` },
     observation: `On rep ${first.number}, you lowered for about ${descent(first).toFixed(1)} s before ${squat ? "standing back up" : "pressing back up"}.`,
     cue: squat
       ? "Use that rep as your reference. Lower to a repeatable depth, then push the floor away as you stand."
@@ -102,6 +137,7 @@ function strengthFeedback(exercise, reps) {
 export function coachSet(exercise, frames, markers) {
   if (!exercise.landmarks)
     return {
+      headline: "Compare two reps.",
       observation:
         "This exercise uses manual markers. I can help you compare the reps you mark.",
       cue: "Mark the first and last rep. Compare their range of motion and lowering pace, then pick one of those to keep consistent next set.",
@@ -134,6 +170,7 @@ export function coachSet(exercise, frames, markers) {
   );
   if (!frames.length || visible.length < frames.length * 0.7 || detected.length)
     return {
+      headline: "Adjust the camera.",
       observation: `I couldn't track your ${clean ? "catch and standing position" : exercise.joint + " through a full rep"} clearly enough to give a technique cue.`,
       cue: clean
         ? "Place the camera around hip height, slightly forward of the plates. Keep your near wrist, knee and foot in view from the floor to the standing finish."
@@ -141,10 +178,12 @@ export function coachSet(exercise, frames, markers) {
     };
   if (!clean && visible.every((f) => f.limb.angle > exercise.bent))
     return {
+      headline: "Capture the full range.",
       observation: `Your smallest visible ${exercise.joint} angle was about ${Math.round(visible.reduce((min, f) => Math.min(min, f.limb.angle), 180))}°. Coach didn't detect the bottom of a ${exercise.name.toLowerCase()}.`,
       cue: "Check the selected exercise and film one complete rep side-on, including the top and bottom, using your usual range of motion.",
     };
   return {
+    headline: "Capture the full rep.",
     observation: clean
       ? "I couldn't follow a complete pull, catch and standing finish in order."
       : `I couldn't follow a complete ${exercise.name.toLowerCase()} from the top, through the bottom and back up.`,

@@ -10,9 +10,13 @@ const el = (id) => document.getElementById(id);
 const video = el("video");
 const canvas = el("overlay");
 const status = (message) => {
-  el("status").textContent = message;
+  if (clipUrl) feedbackStatus = message;
+  if (!clipUrl || document.body.dataset.view === "feedback")
+    el("status").textContent = message;
 };
 const sampleInterval = (exercise) => 1 / (exercise.framesPerSecond ?? 8);
+let feedbackStatus = "";
+let selectedRep;
 let stream,
   recorder,
   clipUrl,
@@ -26,10 +30,60 @@ for (const [id, exercise] of Object.entries(exercises)) {
 }
 function showSetup() {
   el("setup").textContent = exercises[selector.value].setup;
+  updateHeading();
 }
+function updateHeading() {
+  const view = document.body.dataset.view;
+  const exercise =
+    view === "feedback" ? activeExercise : exercises[selector.value];
+  el("discipline").textContent =
+    exercise === exercises["power-clean"]
+      ? "Olympic weightlifting"
+      : exercise === exercises.other
+        ? "General training"
+        : "Bodybuilding";
+  el("page-title").textContent =
+    view === "setup" ? "Set up your lift" : exercise.name;
+}
+
+function setView(view) {
+  document.body.dataset.view = view;
+  const locked = el("open").disabled;
+  el("nav-setup").disabled = locked;
+  el("nav-record").disabled = locked;
+  el("nav-feedback").disabled = !clipUrl || locked;
+  for (const name of ["setup", "record", "feedback"]) {
+    const button = el("nav-" + name);
+    if (name === view) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
+  el("setup-panel").hidden = view === "feedback";
+  el("exercise-label").textContent =
+    view === "record" ? "Current exercise" : "Exercise for next set";
+  el("setup-title").textContent = locked
+    ? "Set in progress"
+    : "Camera position";
+  el("next-set").hidden = view !== "feedback";
+  el("record-badge").hidden = !locked;
+  el("review-title").textContent =
+    view === "feedback" ? activeExercise.name + " replay" : "Camera preview";
+  updateHeading();
+  if (view === "feedback") el("status").textContent = feedbackStatus;
+}
+
+function openSetup() {
+  if (el("open").disabled) return;
+  if (stream || !clipUrl) reset();
+  else {
+    replay?.pause();
+    video.pause();
+  }
+  setView("setup");
+  el("status").textContent = "Open your camera or choose a recorded set.";
+}
+let activeExercise = exercises.squat;
 selector.onchange = showSetup;
 showSetup();
-let activeExercise = exercises.squat;
 let generation = 0;
 let replay;
 let convertedUrl;
@@ -98,6 +152,11 @@ function reset() {
   clipUrl = null;
   samples = [];
   markers = [];
+  selectedRep = undefined;
+  el("rep-count").textContent = "Rep markers";
+  feedbackStatus = "";
+  el("phase-row").hidden = true;
+  el("media-time").textContent = "";
   el("markers").replaceChildren();
   el("review").hidden =
     el("save").hidden =
@@ -109,12 +168,14 @@ function reset() {
   el("speed").textContent = "Half speed";
   el("placeholder").hidden = false;
   video.playbackRate = 1;
+  setView("setup");
   draw();
 }
 
 async function camera() {
   reset();
   const id = generation;
+  setView("record");
   status("Waiting for camera access…");
   try {
     const device = await navigator.mediaDevices.getUserMedia({
@@ -180,6 +241,7 @@ function record() {
     selector.disabled = el("open").disabled = true;
     el("record").hidden = true;
     el("stop").hidden = false;
+    setView("record");
     status("Recording set…");
   } catch (e) {
     status(
@@ -232,6 +294,7 @@ async function review(blob, name, exerciseId, capture) {
   el("overlay-control").hidden = !activeExercise.landmarks;
   const id = generation;
   clipUrl = URL.createObjectURL(blob);
+  setView("feedback");
   const signal = session.signal;
   el("save").hidden = false;
   el("save").href = clipUrl;
@@ -367,7 +430,10 @@ async function review(blob, name, exerciseId, capture) {
 
 function showCoaching() {
   const feedback = coachSet(activeExercise, samples, markers);
-  el("coaching-title").textContent = activeExercise.name + " coaching";
+  el("coaching-title").textContent = feedback.headline;
+  el("metric-label").textContent = feedback.metric?.label ?? "Set observation";
+  el("metric-value").hidden = !feedback.metric;
+  el("metric-value").textContent = feedback.metric?.value ?? "";
   el("observation").textContent = feedback.observation;
   el("cue").textContent = feedback.cue;
   const watch = el("watch-cue");
@@ -375,7 +441,16 @@ function showCoaching() {
   if (!watch.hidden) {
     watch.textContent =
       feedback.moment + " · " + feedback.time.toFixed(1) + " s";
-    watch.onclick = () => playFrom(Math.max(0, feedback.time - 0.25));
+    watch.onclick = () => {
+      const rep = markers.find(
+        (item) =>
+          !item.manual &&
+          item.start <= feedback.time &&
+          item.end >= feedback.time,
+      );
+      if (rep) selectRep(rep);
+      playFrom(Math.max(0, feedback.time - 0.25));
+    };
   }
   el("coaching").hidden = false;
   status(
@@ -391,6 +466,8 @@ function finishManualReview() {
 function finishAnalysis(frames) {
   samples = frames;
   markers = (activeExercise.count ?? countReps)(samples, activeExercise);
+  el("rep-count").textContent =
+    markers.length + (markers.length === 1 ? " complete rep" : " complete reps");
   const missed = samples.filter((sample) => !sample.limb).length;
   const tempos = markers
     .filter((rep) => rep.bottom !== undefined)
@@ -540,6 +617,38 @@ function playFrom(time) {
   }
 }
 
+function selectRep(rep) {
+  selectedRep = rep;
+  const index = markers.indexOf(rep);
+  Array.from(el("markers").children).forEach((button, i) =>
+    button.setAttribute("aria-pressed", String(i === index)),
+  );
+  el("phase-row").hidden = !rep || rep.manual;
+  el("phases").replaceChildren();
+  if (!rep || rep.manual) return;
+  el("phase-title").textContent = "Rep " + (index + 1) + " · Lift phases";
+  const phases =
+    rep.catchTime !== undefined
+      ? [
+          ["Pull", rep.start],
+          ["Catch", rep.catchTime],
+          ["Stand", rep.end],
+        ]
+      : [
+          ["Start", rep.start],
+          ["Bottom", rep.bottom],
+          ["Finish", rep.end],
+        ];
+  for (const [name, time] of phases) {
+    const button = document.createElement("button");
+    const stamp = document.createElement("small");
+    stamp.textContent = time.toFixed(1) + " s";
+    button.append(name, stamp);
+    button.onclick = () => playFrom(time);
+    el("phases").append(button);
+  }
+}
+
 function renderMarkers() {
   if (!activeExercise.landmarks) {
     el("summary").textContent = markers.length
@@ -556,14 +665,29 @@ function renderMarkers() {
         : rep.catchTime !== undefined
           ? "Catch at " + rep.catchTime.toFixed(2) + " s"
           : "Descent " + (rep.bottom - rep.start).toFixed(1) + " s";
-      button.onclick = () => playFrom(rep.start);
+      button.onclick = () => {
+        selectRep(rep);
+        playFrom(rep.start);
+      };
       return button;
     }),
   );
+  el("no-markers").hidden = markers.length > 0;
+  selectRep(markers.includes(selectedRep) ? selectedRep : markers[0]);
 }
 
 function draw() {
   const ctx = canvas.getContext("2d");
+  const duration = replay?.duration ?? video.duration;
+  if (clipUrl && Number.isFinite(duration)) {
+    const clock =
+      (replay?.time ?? video.currentTime).toFixed(1) +
+      " / " +
+      duration.toFixed(1) +
+      " s";
+    if (el("media-time").textContent !== clock)
+      el("media-time").textContent = clock;
+  }
   if (
     !replay &&
     video.videoWidth &&
@@ -602,10 +726,16 @@ function draw() {
   ctx.stroke();
 }
 
+el("next-set").onclick = el("nav-setup").onclick = openSetup;
+el("nav-record").onclick = () => {
+  if (document.body.dataset.view !== "record") camera();
+};
+el("nav-feedback").onclick = () => setView("feedback");
 el("camera").onclick = camera;
 el("record").onclick = record;
 el("stop").onclick = () => {
   el("stop").hidden = true;
+  el("record-badge").hidden = true;
   status("Preparing replay…");
   recorder.stop();
 };
@@ -654,6 +784,7 @@ setupVoice(el("voice"), el("voice-status"), async (command) => {
   } else if (command.action === "end" && !el("stop").hidden) {
     el("stop").click();
   } else if (command.action === "replay" && !el("review").hidden) {
+    setView("feedback");
     const marker = el("markers").children[command.number - 1];
     if (marker) marker.click();
     else
