@@ -24,13 +24,22 @@ let stream,
   samples = [],
   markers = [];
 const selector = el("exercise");
+const setupHints = el("setup");
 for (const [id, exercise] of Object.entries(exercises)) {
+  const hint = document.createElement("p");
+  hint.id = "setup-" + id;
+  hint.textContent = exercise.setup;
+  setupHints.append(hint);
   selector.add(
     new Option(exercise.name + (exercise.landmarks ? "" : " (manual)"), id),
   );
 }
 function showSetup() {
-  el("setup").textContent = exercises[selector.value].setup;
+  const activeHint = "setup-" + selector.value;
+  for (const hint of setupHints.children) {
+    hint.setAttribute("aria-hidden", String(hint.id !== activeHint));
+  }
+  selector.setAttribute("aria-describedby", activeHint);
   updateHeading();
 }
 function updateHeading() {

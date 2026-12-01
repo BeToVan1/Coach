@@ -328,8 +328,25 @@ p {
   color: #434f64;
   max-width: 62ch;
 }
+body:is([data-view="setup"], [data-view="record"]) .workspace {
+  grid-template-columns: repeat(var(--capture-columns, 2), minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+}
 .setup-panel {
-  align-self: center;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+#setup {
+  display: grid;
+}
+#setup > p {
+  grid-area: 1 / 1;
+}
+/* Reserve the tallest exercise hint at the current width and font size. */
+#setup > [aria-hidden="true"] {
+  visibility: hidden;
 }
 .setup-panel select {
   width: 100%;
@@ -604,6 +621,7 @@ body[data-view="setup"] #placeholder {
     justify-content: center;
   }
   .workspace {
+    --capture-columns: 1;
     grid-template-columns: 1fr;
   }
   .setup-panel,
