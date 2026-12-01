@@ -73,6 +73,9 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
   await page.locator("#mark").click();
   assert.equal(await page.locator("#summary").textContent(), "1 rep marked.");
   assert.equal(modelRequests, 0);
+  assert.ok(await page.locator("#observation").isHidden());
+  await page.getByText("Coaching details", { exact: true }).click();
+  assert.ok(await page.locator("#observation").isVisible());
   assert.match(
     await page.locator("#observation").innerText(),
     /manual markers/,
@@ -154,7 +157,11 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
   );
   assert.equal(await page.locator("#markers button").count(), 0);
   assert.ok(await page.locator("#overlay-control").isVisible());
-  assert.match(await page.locator("#cue").innerText(), /camera/);
+  assert.ok(await page.locator("#cue").isHidden());
+  assert.match(
+    await page.locator("#coaching-title").innerText(),
+    /wrist, knee and foot/,
+  );
   assert.ok(await page.locator("#watch-cue").isHidden());
   assert.match(await page.locator("#summary").textContent(), /0 complete reps/);
   await page.locator("#mark").click();

@@ -97,17 +97,17 @@ test("receiving depth is assessed from position and recovery is interpreted rela
   }));
   assert.match(
     coachSet(clean, frames, [rep]).assessment,
-    /Good receiving depth/,
+    /hip was above your knee/,
   );
   frames[1].aboveParallel = false;
   assert.doesNotMatch(
     coachSet(clean, frames, [rep]).assessment,
-    /Good receiving depth/,
+    /hip was above your knee/,
   );
   frames[1].kneeAngle = frames[2].kneeAngle = 155;
   assert.match(
     coachSet(clean, frames, [rep]).assessment,
-    /similar load and catch depth/,
+    /hands still at shoulder height/,
   );
   const later = { start: 2, catchTime: 3, end: 4.2 };
   const combined = [
@@ -123,7 +123,7 @@ test("receiving depth is assessed from position and recovery is interpreted rela
 test("strength assessment distinguishes one reference rep, repeatable pace and reduced range", () => {
   const a = lower(0, 1, 85),
     b = lower(2, 1, 88);
-  assert.match(coachSet(squat, a.frames, [a.rep]).assessment, /reference/);
+  assert.match(coachSet(squat, a.frames, [a.rep]).headline, /reference/);
   const assess = () =>
     coachSet(squat, [...a.frames, ...b.frames], [a.rep, b.rep]).assessment;
   assert.match(assess(), /repeatable/);

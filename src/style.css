@@ -404,32 +404,15 @@ body:is([data-view="setup"], [data-view="record"]) .workspace {
     0 0 0 27px #dceafa,
     0 0 0 28px #c0d6ee;
 }
-.metric-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 650;
-}
 #assessment {
-  margin: 0 0 14px;
+  margin: 8px 0 0;
   font-size: clamp(18px, 1.6vw, 23px);
   line-height: 1.35;
   letter-spacing: -0.02em;
 }
-.metric strong {
-  display: block;
-  font-size: clamp(28px, 3vw, 42px);
-  line-height: 1.12;
-  letter-spacing: -0.065em;
-  font-weight: 640;
-  color: #2446ad;
-}
-.metric p {
-  font-size: 14px;
-  color: #334763;
-  margin-top: 7px;
-  max-width: 63ch;
+#coaching-details {
+  margin: 16px 0;
+  color: var(--muted);
 }
 #review {
   margin-top: 17px;

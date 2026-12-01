@@ -143,6 +143,8 @@ function reset() {
   el("evidence-frames").replaceChildren();
   el("watch-cue").onclick = null;
   el("tracking").open = false;
+  el("coaching-details").open = false;
+  el("coaching-details").hidden = true;
   selector.disabled = false;
   video.onerror = null;
   replay?.dispose();
@@ -451,12 +453,13 @@ function showCoaching() {
   el("assessment").textContent = feedback.assessment ?? "";
   el("assessment").hidden = !feedback.assessment;
   el("coaching-title").textContent = feedback.headline;
-  el("metric-label").textContent = feedback.metric?.label ?? "Set observation";
-  el("metric-value").hidden = !feedback.metric;
+  el("metric-label").textContent = feedback.metric?.label ?? "";
+  el("metric-reading").hidden = !feedback.metric;
   el("metric-value").textContent = feedback.metric?.value ?? "";
   el("observation").textContent = feedback.observation;
   el("cue").textContent = feedback.cue;
-  el("front-rack").hidden = !feedback.frontRack;
+  el("rack-cue").hidden = !feedback.frontRack;
+  el("coaching-details").hidden = false;
   el("rack-cue").textContent = feedback.frontRack ?? "";
   const watch = el("watch-cue");
   watch.hidden = feedback.time === undefined;
