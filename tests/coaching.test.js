@@ -51,7 +51,7 @@ test("clean advice points to a sustained change after a detected catch", () => {
   assert.equal(coachSet(clean, frames, [rep]).time, 1);
   assert.deepEqual(
     coachSet(clean, frames, [rep]).evidence.map((m) => m.time),
-    [1, 1 + 1 / 16],
+    [1, 1 + 1 / 16, rep.end],
   );
   frames[1].kneeAngle = 129;
   frames[2].kneeAngle = 132;
@@ -85,4 +85,48 @@ test("an unconfirmed clean labels observed rack positions without declaring a ca
     { phase: "Bent-knee rack position", time: 0.6 },
     { phase: "Upright rack position", time: 1.2 },
   ]);
+});
+
+test("receiving depth is assessed from position and recovery is interpreted relative to the set", () => {
+  const rep = { start: 0, catchTime: 1, end: 1.5 };
+  const frames = [158, 130, 128, 170].map((kneeAngle, i) => ({
+    time: 1 + i / 16,
+    kneeAngle,
+    rack: true,
+    aboveParallel: true,
+  }));
+  assert.match(
+    coachSet(clean, frames, [rep]).assessment,
+    /Good receiving depth/,
+  );
+  frames[1].aboveParallel = false;
+  assert.doesNotMatch(
+    coachSet(clean, frames, [rep]).assessment,
+    /Good receiving depth/,
+  );
+  frames[1].kneeAngle = frames[2].kneeAngle = 155;
+  assert.match(
+    coachSet(clean, frames, [rep]).assessment,
+    /similar load and catch depth/,
+  );
+  const later = { start: 2, catchTime: 3, end: 4.2 };
+  const combined = [
+    ...frames,
+    ...frames.map((f) => ({ ...f, time: f.time + 2 })),
+  ];
+  assert.match(
+    coachSet(clean, combined, [rep, later]).assessment,
+    /Rep 2 took longer to stand than rep 1/,
+  );
+});
+
+test("strength assessment distinguishes one reference rep, repeatable pace and reduced range", () => {
+  const a = lower(0, 1, 85),
+    b = lower(2, 1, 88);
+  assert.match(coachSet(squat, a.frames, [a.rep]).assessment, /reference/);
+  const assess = () =>
+    coachSet(squat, [...a.frames, ...b.frames], [a.rep, b.rep]).assessment;
+  assert.match(assess(), /repeatable/);
+  b.frames[1].limb.angle = 110;
+  assert.match(assess(), /range shortened on rep 2/);
 });

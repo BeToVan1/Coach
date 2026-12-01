@@ -14,27 +14,39 @@ function cleanFeedback(reps) {
       const deeper =
         (frame.rack || frame.nearRack) && catchAngle - frame.kneeAngle >= 18;
       if (deeper && previous && frame.time - previous.time <= 0.13) {
-        const extraBend = Math.round(
-          catchAngle - Math.max(previous.kneeAngle, frame.kneeAngle),
-        );
+        // Use the smaller of the two confirmed changes for the reported bend.
+        const settled =
+          previous.kneeAngle >= frame.kneeAngle ? previous : frame;
+        const extraBend = Math.round(catchAngle - settled.kneeAngle);
+        const highReceive = settled.aboveParallel === true;
         return {
-          headline: "Drive up from the catch.",
+          headline: "Meet the bar and stand tall.",
+          assessment: highReceive
+            ? "Good receiving depth in the marked frame. Your hip was still above your knee as your legs absorbed the catch."
+            : "Bending to receive the bar is expected. Check the side view to see whether your thighs stayed above horizontal at the lowest point.",
           evidence: [
-            moment(item, "Catch", rep.catchTime),
+            moment(
+              item,
+              "Catch",
+              rep.catchTime,
+              "Start here to see how far you settle after receiving the bar.",
+            ),
             moment(
               item,
               "After the catch",
-              previous.kneeAngle >= frame.kneeAngle
-                ? previous.time
-                : frame.time,
+              settled.time,
+              highReceive
+                ? "Hip above knee here, consistent with a power receiving position."
+                : "Check hip height against knee height here.",
             ),
+            standingFrame(item),
           ],
           metric: {
             label: "Extra knee bend after catch",
             value: `${extraBend}°`,
           },
           observation: `On rep ${number}, your knees continued to bend after the catch. The camera measured about ${extraBend}° more bend before you stood up.`,
-          cue: `On your next clean, let your legs absorb the catch and keep your elbows up as you stand. Compare the two marked frames on rep ${number} to see where the extra bend occurred. Some bend as you receive the bar is expected.`,
+          cue: "Bring your elbows through as the bar meets your shoulders, let your legs take the weight, then push the floor away. On replay, look for one smooth change of direction from receiving the bar to standing.",
           time: rep.catchTime,
           moment: "Watch the catch",
         };
@@ -53,52 +65,71 @@ function cleanFeedback(reps) {
     );
   if (slower)
     return {
-      headline: "Recover with the rack.",
+      headline: "Keep your elbows up through the stand.",
+      assessment: `Rep ${slower.number} took longer to stand than rep ${first.number}. A deeper catch can add time. Compare their receiving depths before deciding whether the stand needs work.`,
       evidence: [first, slower].flatMap(recoveryFrames),
       metric: {
         label: "Catch to stand",
         value: `${recovery(slower).toFixed(1)} s`,
       },
       observation: `From the catch to standing, rep ${slower.number} took about ${recovery(slower).toFixed(1)} s versus ${recovery(first).toFixed(1)} s on rep ${first.number}.`,
-      cue: `Compare the catch and standing frames on reps ${first.number} and ${slower.number}. On your next set, keep your elbows up as you stand and look for the smooth recovery you had on rep ${first.number}.`,
+      cue: `Watch rep ${slower.number} from the catch. If your elbows drop as you start to rise, drive them forward as you push through the floor on the next rep. Look for your chest and hips to rise together.`,
       time: slower.rep.catchTime,
       moment: `Watch rep ${slower.number} recover`,
     };
   const { rep, number } = first;
   return {
-    headline: "Finish the recovery.",
+    headline: "Repeat the standing finish.",
+    assessment:
+      "Good finish on this rep. You stood up with your hands still at shoulder height. Recovery time is a reference for reps at a similar load and catch depth.",
     evidence: recoveryFrames(first),
     metric: {
       label: "Catch to stand",
       value: `${(rep.end - rep.catchTime).toFixed(1)} s`,
     },
     observation: `On rep ${number}, I saw you receive the clean with bent knees and stand up with your hands still at shoulder height. The catch-to-stand took about ${(rep.end - rep.catchTime).toFixed(1)} s.`,
-    cue: "Repeat that sequence. Turn your elbows through as you receive the bar and keep the rack in place until you finish standing.",
+    cue: "Let the bar settle on your shoulders and keep your elbows forward as you stand. Watch the next rep for a continuous rise with the rack held through the finish.",
     time: rep.catchTime,
     moment: "Watch the catch",
   };
 }
 
+function standingFrame(item) {
+  const duration = (item.rep.end - item.rep.catchTime).toFixed(2);
+  return moment(
+    item,
+    "Standing finish",
+    item.rep.end,
+    `Recovered in ${duration} s with hands at shoulder height. This is a completed finish. Compare speed across reps at a similar load and receiving depth.`,
+  );
+}
+
 function recoveryFrames(item) {
+  const catchFrame = item.frames.find(
+    (frame) => frame.time === item.rep.catchTime,
+  );
+  const catchGuide = catchFrame?.aboveParallel
+    ? "Your hip is above your knee at the detected catch, the receiving height to look for in a power clean."
+    : "Check that the hip is above the knee at the lowest receiving position.";
   return [
-    moment(item, "Catch", item.rep.catchTime),
-    moment(
-      item,
-      "Standing finish",
-      item.rep.end,
-      `Recovered in ${(item.rep.end - item.rep.catchTime).toFixed(2)} s`,
-    ),
+    moment(item, "Catch", item.rep.catchTime, catchGuide),
+    standingFrame(item),
   ];
 }
 
 function loweringFrames(item) {
   return [
-    moment(item, "Start of descent", item.rep.start),
+    moment(
+      item,
+      "Start of descent",
+      item.rep.start,
+      "Use this position as the start of your lowering rhythm.",
+    ),
     moment(
       item,
       "Bottom",
       item.rep.bottom,
-      `Lowered in ${(item.rep.bottom - item.rep.start).toFixed(2)} s`,
+      `Lowered in ${(item.rep.bottom - item.rep.start).toFixed(2)} s. Compare this bottom position with your other reps from the same angle.`,
     ),
   ];
 }
@@ -116,8 +147,16 @@ function strengthFeedback(exercise, reps) {
     if (change >= 15)
       return {
         headline: "Repeat your depth.",
+        assessment: `Your range shortened on rep ${later.number}. If you intended the same depth throughout the set, this is the rep to adjust.`,
         evidence: [first, later].map((item) =>
-          moment(item, "Bottom", item.rep.bottom),
+          moment(
+            item,
+            "Bottom",
+            item.rep.bottom,
+            item === first
+              ? "Reference depth for this set."
+              : "Less joint bend here than in the reference rep.",
+          ),
         ),
         metric: {
           label: "Difference at the bottom",
@@ -136,6 +175,7 @@ function strengthFeedback(exercise, reps) {
     )
       return {
         headline: "Control the descent.",
+        assessment: `Rep ${later.number} reached the bottom sooner. If you wanted controlled, even reps, your lowering pace drifted here.`,
         evidence: [first, later].flatMap(loweringFrames),
         metric: {
           label: "Later rep descent",
@@ -153,6 +193,10 @@ function strengthFeedback(exercise, reps) {
     const slowest = Math.max(...times);
     return {
       headline: "Set your rhythm.",
+      assessment:
+        slowest - fastest <= 0.25
+          ? "Your lowering pace was repeatable across the tracked reps. Keep that rhythm if it matches the goal of your set."
+          : "Your lowering pace varied across the set. If you wanted even reps, compare the quickest and slowest descents below.",
       evidence: [
         ...new Set([
           reps[times.indexOf(fastest)],
@@ -173,6 +217,8 @@ function strengthFeedback(exercise, reps) {
   }
   return {
     headline: "Repeat the first rep.",
+    assessment:
+      "You completed the lowering and return phases. Use this rep as a reference. A second rep will show how repeatable your pace and depth are.",
     evidence: loweringFrames(first),
     metric: { label: "Lowering time", value: `${descent(first).toFixed(1)} s` },
     observation: `On rep ${first.number}, you lowered for about ${descent(first).toFixed(1)} s before ${squat ? "standing back up" : "pressing back up"}.`,
@@ -233,6 +279,8 @@ export function coachSet(exercise, frames, markers) {
     return {
       evidence: [{ phase: "Smallest visible angle", time: lowest.time }],
       headline: "Capture the full range.",
+      assessment:
+        "Depth is unclear on this recording. Use your usual comfortable range when filming the next rep.",
       observation: `Your smallest visible ${exercise.joint} angle was about ${Math.round(lowest.limb.angle)}°. Coach didn't detect the bottom of a ${exercise.name.toLowerCase()}.`,
       cue: "Check the selected exercise and film one complete rep side-on, including the top and bottom, using your usual range of motion.",
     };

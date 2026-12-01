@@ -439,6 +439,8 @@ async function review(blob, name, exerciseId, capture) {
 
 function showCoaching() {
   const feedback = coachSet(activeExercise, samples, markers);
+  el("assessment").textContent = feedback.assessment ?? "";
+  el("assessment").hidden = !feedback.assessment;
   el("coaching-title").textContent = feedback.headline;
   el("metric-label").textContent = feedback.metric?.label ?? "Set observation";
   el("metric-value").hidden = !feedback.metric;
