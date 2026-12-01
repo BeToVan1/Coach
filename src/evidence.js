@@ -1,20 +1,64 @@
 // Draw in source-image coordinates so the guides follow portrait and landscape clips.
-function annotatedStill(source, sample, joint) {
-  const points = sample?.limb?.points?.slice(-3);
-  const angle = sample?.kneeAngle ?? sample?.limb?.angle;
+function annotatedStill(source, points, angle, joint, markWrist, hip) {
   if (points?.length !== 3 || !Number.isFinite(angle)) return;
 
   const width = source.videoWidth || source.naturalWidth;
   const height = source.videoHeight || source.naturalHeight;
-  const scale = Math.min(1, 900 / Math.max(width, height));
+  let leftEdge = 0,
+    topEdge = 0,
+    cropWidth = width,
+    cropHeight = height;
+  if (markWrist && hip) {
+    const shoulder = points[2];
+    const torso = Math.hypot(
+      (hip[0] - shoulder[0]) * width,
+      (hip[1] - shoulder[1]) * height,
+    );
+    const xs = points.map((p) => p[0] * width),
+      ys = points.map((p) => p[1] * height);
+    const pad = Math.max(0.55 * torso, 12);
+    const size =
+      Math.max(
+        Math.max(...xs) - Math.min(...xs),
+        Math.max(...ys) - Math.min(...ys),
+      ) +
+      2 * pad;
+    cropWidth = Math.min(width, size);
+    cropHeight = Math.min(height, size);
+    leftEdge = Math.max(
+      0,
+      Math.min(
+        width - cropWidth,
+        (Math.min(...xs) + Math.max(...xs) - cropWidth) / 2,
+      ),
+    );
+    topEdge = Math.max(
+      0,
+      Math.min(
+        height - cropHeight,
+        (Math.min(...ys) + Math.max(...ys) - cropHeight) / 2,
+      ),
+    );
+  }
+  const scale = Math.min(1, 900 / Math.max(cropWidth, cropHeight));
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(width * scale));
-  canvas.height = Math.max(1, Math.round(height * scale));
+  canvas.width = Math.max(1, Math.round(cropWidth * scale));
+  canvas.height = Math.max(1, Math.round(cropHeight * scale));
   const ctx = canvas.getContext("2d");
-  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(
+    source,
+    leftEdge,
+    topEdge,
+    cropWidth,
+    cropHeight,
+    0,
+    0,
+    canvas.width,
+    canvas.height,
+  );
   const [first, pivot, last] = points.map(([x, y]) => [
-    x * canvas.width,
-    y * canvas.height,
+    ((x * width - leftEdge) * canvas.width) / cropWidth,
+    ((y * height - topEdge) * canvas.height) / cropHeight,
   ]);
   const unit = Math.max(canvas.width, canvas.height) / 520;
   const label = `${Math.round(angle)}°`;
@@ -47,6 +91,27 @@ function annotatedStill(source, sample, joint) {
   ctx.fillStyle = "#ffffff";
   ctx.fill();
 
+  if (markWrist) {
+    // Shoulder-height reference for the wrist ring and the elbow pivot.
+    ctx.save();
+    ctx.setLineDash([5 * unit, 4 * unit]);
+    ctx.lineWidth = 1.6 * unit;
+    ctx.strokeStyle = "#ffe19a";
+    ctx.beginPath();
+    ctx.moveTo(0, last[1]);
+    ctx.lineTo(canvas.width, last[1]);
+    ctx.stroke();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(...first, 5 * unit, 0, 2 * Math.PI);
+    ctx.strokeStyle = "#10223c";
+    ctx.lineWidth = 4 * unit;
+    ctx.stroke();
+    ctx.strokeStyle = "#ffcf5a";
+    ctx.lineWidth = 2 * unit;
+    ctx.stroke();
+  }
+
   ctx.font = `bold ${18 * unit}px system-ui`;
   const boxW = ctx.measureText(label).width + 12 * unit;
   const boxH = 25 * unit;
@@ -60,7 +125,7 @@ function annotatedStill(source, sample, joint) {
   canvas.setAttribute("role", "img");
   canvas.setAttribute(
     "aria-label",
-    `Estimated ${joint} angle ${label}, marked on the recorded frame`,
+    `Estimated ${joint} angle ${label}, marked on the recorded frame${markWrist ? ", with a ring around the wrist" : ""}`,
   );
   return canvas;
 }
@@ -101,11 +166,18 @@ export async function showEvidence({
     const title = document.createElement("strong");
     item.dataset.phase = moment.phase;
     if (moment.rep) item.dataset.start = String(moment.rep.start);
-    const angle = sample?.kneeAngle ?? sample?.limb?.angle;
+    const markWrist = moment.joint === "elbow";
+    const frameJoint = moment.joint ?? joint;
+    const points = markWrist
+      ? sample?.limb?.points?.slice(0, 3)
+      : sample?.limb?.points?.slice(-3);
+    const angle = markWrist
+      ? sample?.arm?.angle
+      : (sample?.kneeAngle ?? sample?.limb?.angle);
     const detail = document.createElement("span");
     detail.textContent = [
       Number.isFinite(angle)
-        ? `Estimated ${joint} angle ${Math.round(angle)}°`
+        ? `Estimated ${frameJoint} angle ${Math.round(angle)}°`
         : "",
       moment.detail,
     ]
@@ -122,7 +194,14 @@ export async function showEvidence({
     try {
       const source = await getSource(moment.time);
       if (signal.aborted) return;
-      const still = annotatedStill(source, sample, joint);
+      const still = annotatedStill(
+        source,
+        points,
+        angle,
+        frameJoint,
+        markWrist,
+        sample?.limb?.points?.[3],
+      );
       if (still) item.prepend(still);
     } catch {
       // The timestamp link remains usable if the browser cannot extract a still.

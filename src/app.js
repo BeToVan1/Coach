@@ -447,6 +447,8 @@ function showCoaching() {
   el("metric-value").textContent = feedback.metric?.value ?? "";
   el("observation").textContent = feedback.observation;
   el("cue").textContent = feedback.cue;
+  el("front-rack").hidden = !feedback.frontRack;
+  el("rack-cue").textContent = feedback.frontRack ?? "";
   const watch = el("watch-cue");
   watch.hidden = feedback.time === undefined;
   if (!watch.hidden) {

@@ -64,8 +64,12 @@ test("same-side landmarks locate the rack and reject low-confidence or clipped w
   const measure = () => clean.measure(landmarks, 640, 480, clean);
   assert.equal(measure().rack, true);
   assert.equal(measure().aboveParallel, true);
+  assert.equal(measure().arm.side, "right");
+  assert.ok(Number.isFinite(measure().arm.angle));
+  assert.ok(Math.abs(measure().arm.wristBelowShoulder) < 0.15);
   landmarks[16].visibility = 0.3;
   assert.equal(measure().reason, "Low landmark visibility");
+  assert.equal(measure().arm, undefined);
   landmarks[16].x = -0.1;
   assert.equal(measure().limb, null);
 });

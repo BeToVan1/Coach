@@ -38,11 +38,27 @@ export function measurePowerClean(landmarks, width, height, exercise) {
   if (!full.points) return sample;
   const kneeAngle = jointAngle(hip, knee, points[5], width, height);
   if (kneeAngle === null) return sample;
-  const elbowAtWrist = below(points[1], wrist);
+  const elbow = points[1];
+  // Short projected segments make the elbow angle unstable even with visible landmarks.
+  const armAngle =
+    Math.min(distance(wrist, elbow), distance(elbow, shoulder)) >= 0.12 * scale
+      ? jointAngle(shoulder, elbow, wrist, width, height)
+      : null;
+  const arm =
+    armAngle === null
+      ? null
+      : {
+          angle: armAngle,
+          side: wrist === landmarks[15] ? "left" : "right",
+          elbowBelowShoulder: below(elbow, shoulder),
+          wristBelowShoulder: wristAtShoulder,
+        };
+  const elbowAtWrist = below(elbow, wrist);
   const wristDistance = distance(wrist, shoulder) / scale;
   const elbowForward = elbowAtWrist >= -0.22 && elbowAtWrist <= 0.55;
   return {
     ...sample,
+    arm,
     rack:
       wristDistance <= 0.65 &&
       Math.abs(wristAtShoulder) <= 0.42 &&

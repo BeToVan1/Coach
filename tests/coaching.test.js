@@ -130,3 +130,32 @@ test("strength assessment distinguishes one reference rep, repeatable pace and r
   b.frames[1].limb.angle = 110;
   assert.match(assess(), /range shortened on rep 2/);
 });
+
+test("front-rack advice uses a sustained same-side view and distinguishes elbow from wrist height", () => {
+  const rep = { start: 0, catchTime: 1, end: 1.625 };
+  const frames = Array.from({ length: 11 }, (_, i) => ({
+    time: 1 + i / 16,
+    rack: true,
+    kneeAngle: i === 10 ? 170 : 140,
+    arm: {
+      side: "right",
+      angle: 60,
+      wristBelowShoulder: 0.03,
+      elbowBelowShoulder: 0.35,
+    },
+  }));
+  const assess = () => coachSet(clean, frames, [rep]);
+  const rack = assess().evidence.find((m) => m.joint === "elbow");
+  assert.equal(rack.time, 1 + 3 / 16);
+  assert.match(assess().frontRack, /right elbow stayed low/);
+  frames.forEach((f) => {
+    f.arm.elbowBelowShoulder = 0.1;
+    f.arm.wristBelowShoulder = 0.25;
+  });
+  assert.match(assess().frontRack, /right wrist stayed below/);
+  frames.forEach((f, i) => {
+    f.arm.side = i % 2 ? "left" : "right";
+  });
+  assert.match(assess().frontRack, /arm was unclear/);
+  assert.ok(!assess().evidence.some((m) => m.joint === "elbow"));
+});
