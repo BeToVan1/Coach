@@ -138,3 +138,26 @@ select {
 #voice-status {
   margin-left: 8px;
 }
+
+#coaching {
+  border-left: 4px solid #adf49b;
+  background: #1b2922;
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin: 12px 0 18px;
+}
+#coaching h3 {
+  font-size: 1rem;
+  color: #adf49b;
+  margin: 14px 0 0;
+}
+#cue {
+  color: #edf5ed;
+}
+#tracking {
+  color: #b7c6bd;
+  margin: 12px 0;
+}
+#tracking summary {
+  cursor: pointer;
+}

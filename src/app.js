@@ -1,3 +1,4 @@
+import { coachSet } from "./coaching.js";
 import { captureFrames, frameAt, framePlayer } from "./webcam.js";
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { fixWebmDuration } from "@fix-webm-duration/fix";
@@ -73,6 +74,9 @@ function convertClip(clip, signal, framesPerSecond) {
 
 function reset() {
   generation++;
+  el("coaching").hidden = true;
+  el("watch-cue").onclick = null;
+  el("tracking").open = false;
   selector.disabled = false;
   video.onerror = null;
   replay?.dispose();
@@ -224,7 +228,7 @@ async function review(blob, name, exerciseId, capture) {
   reset();
   activeExercise = exercises[exerciseId];
   const interval = sampleInterval(activeExercise);
-  el("review-title").textContent = activeExercise.name + " set review";
+  el("review-title").textContent = activeExercise.name + " replay";
   el("overlay-control").hidden = !activeExercise.landmarks;
   const id = generation;
   clipUrl = URL.createObjectURL(blob);
@@ -361,9 +365,27 @@ async function review(blob, name, exerciseId, capture) {
   }
 }
 
+function showCoaching() {
+  const feedback = coachSet(activeExercise, samples, markers);
+  el("coaching-title").textContent = activeExercise.name + " coaching";
+  el("observation").textContent = feedback.observation;
+  el("cue").textContent = feedback.cue;
+  const watch = el("watch-cue");
+  watch.hidden = feedback.time === undefined;
+  if (!watch.hidden) {
+    watch.textContent =
+      feedback.moment + " · " + feedback.time.toFixed(1) + " s";
+    watch.onclick = () => playFrom(Math.max(0, feedback.time - 0.25));
+  }
+  el("coaching").hidden = false;
+  status(
+    activeExercise.landmarks ? "Set feedback ready." : "Manual set ready.",
+  );
+}
+
 function finishManualReview() {
   renderMarkers();
-  status("Set ready for replay.");
+  showCoaching();
 }
 
 function finishAnalysis(frames) {
@@ -428,7 +450,7 @@ function finishAnalysis(frames) {
   }
   renderMarkers();
   draw();
-  status("Set ready for replay.");
+  showCoaching();
 }
 
 async function reviewFrames(capture, id, source) {
@@ -508,6 +530,16 @@ async function reviewFrames(capture, id, source) {
   }
 }
 
+function playFrom(time) {
+  if (replay) {
+    replay.seek(time);
+    replay.play();
+  } else {
+    video.currentTime = time;
+    video.play().catch(() => {});
+  }
+}
+
 function renderMarkers() {
   if (!activeExercise.landmarks) {
     el("summary").textContent = markers.length
@@ -524,15 +556,7 @@ function renderMarkers() {
         : rep.catchTime !== undefined
           ? "Catch at " + rep.catchTime.toFixed(2) + " s"
           : "Descent " + (rep.bottom - rep.start).toFixed(1) + " s";
-      button.onclick = () => {
-        if (replay) {
-          replay.seek(rep.start);
-          replay.play();
-          return;
-        }
-        video.currentTime = rep.start;
-        video.play().catch(() => {});
-      };
+      button.onclick = () => playFrom(rep.start);
       return button;
     }),
   );

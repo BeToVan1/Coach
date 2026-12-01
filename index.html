@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Coach · Set replay</title>
+    <title>Coach · Set coaching</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <main>
       <header><strong>Coach</strong><span>Workout studio</span></header>
-      <h1>Set replay</h1>
+      <h1>Set coaching</h1>
       <div class="actions">
         <label for="exercise">Exercise for next set</label>
         <select id="exercise" aria-describedby="setup"></select>
@@ -18,6 +18,13 @@
       <p id="status" role="status">
         Open your camera or choose a recorded set.
       </p>
+      <section id="coaching" hidden aria-labelledby="coaching-title">
+        <h2 id="coaching-title"></h2>
+        <p id="observation"></p>
+        <h3>Next set</h3>
+        <p id="cue"></p>
+        <button id="watch-cue" class="secondary" hidden></button>
+      </section>
       <section id="stage" aria-label="Workout video">
         <video id="video" playsinline muted></video
         ><img hidden id="frame" alt="Webcam replay frame" /><canvas
@@ -35,7 +42,7 @@
       </div>
       <section id="review" hidden>
         <div class="heading">
-          <h2 id="review-title">Set review</h2>
+          <h2 id="review-title">Replay</h2>
           <label id="overlay-control"
             ><input id="pose" type="checkbox" checked /> Pose overlay</label
           >
@@ -51,7 +58,10 @@
             value="0"
           />
         </div>
-        <p id="summary"></p>
+        <details id="tracking">
+          <summary>Rep count and tracking details</summary>
+          <p id="summary"></p>
+        </details>
         <div id="markers"></div>
         <div class="actions">
           <button class="secondary" id="speed">Half speed</button

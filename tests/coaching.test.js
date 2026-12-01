@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { coachSet } from "../src/coaching.js";
+import { exercises } from "../src/exercises.js";
+
+const squat = exercises.squat;
+const clean = exercises["power-clean"];
+function lower(start, descent, bottomAngle) {
+  const rep = { start, bottom: start + descent, end: start + descent + 0.5 };
+  const frames = [
+    { time: rep.start, limb: { angle: 170 } },
+    { time: rep.bottom, limb: { angle: bottomAngle } },
+    { time: rep.end, limb: { angle: 170 } },
+  ];
+  return { rep, frames };
+}
+test("bodybuilding feedback identifies the measured rep, depth change or faster descent", () => {
+  const first = lower(0, 1, 81);
+  const last = lower(2, 0.5, 100);
+  const feedback = (exercise) =>
+    coachSet(
+      exercise,
+      [...first.frames, ...last.frames],
+      [first.rep, last.rep],
+    );
+  assert.match(feedback(squat).observation, /rep 2.*19° less bend/);
+  last.frames[1].limb.angle = 84;
+  assert.match(
+    feedback(exercises["push-up"]).observation,
+    /1.0 s on rep 1 and 0.5 s on rep 2/,
+  );
+  assert.equal(feedback(squat).time, 2);
+});
+test("clean advice points to a sustained change after a detected catch", () => {
+  const rep = { start: 0, catchTime: 1, end: 1.3 };
+  const frames = [152, 132, 129, 170].map((kneeAngle, i) => ({
+    time: 1 + i / 16,
+    limb: {},
+    rack: true,
+    kneeAngle,
+  }));
+  assert.match(coachSet(clean, frames, [rep]).observation, /20° more bend/);
+  assert.equal(coachSet(clean, frames, [rep]).time, 1);
+  frames[2].kneeAngle = 150;
+  assert.match(coachSet(clean, frames, [rep]).observation, /catch-to-stand/);
+});
+test("untracked movement and manual markers cannot produce technique findings", () => {
+  const { rep, frames } = lower(0, 1, 90);
+  const manual = coachSet(exercises.other, [], [{ start: 0, manual: true }]);
+  assert.match(manual.observation, /manual markers/);
+  assert.equal(
+    coachSet(squat, frames, [{ start: 0, manual: true }]).time,
+    undefined,
+  );
+  frames[1].limb = null;
+  assert.match(coachSet(squat, frames, [rep]).observation, /track your knee/);
+  assert.equal(coachSet(clean, [{ limb: {}, low: true }], []).time, undefined);
+});

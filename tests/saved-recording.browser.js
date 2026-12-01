@@ -42,7 +42,7 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
     started,
   );
   await page.getByRole("button", { name: "End set" }).click();
-  const ready = page.getByText("Set ready for replay.", { exact: true });
+  const ready = page.getByText("Set feedback ready.", { exact: true });
   await ready.waitFor({ timeout: 60000 });
 
   const downloading = page.waitForEvent("download");
@@ -66,14 +66,16 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
     mimeType: "video/webm",
     buffer: original,
   });
-  await page
-    .getByRole("heading", { name: "Other exercise set review" })
-    .waitFor();
-  await ready.waitFor();
+  await page.getByRole("heading", { name: "Other exercise replay" }).waitFor();
+  await page.getByText("Manual set ready.", { exact: true }).waitFor();
   assert.ok(await page.locator("#video").isVisible());
   await page.locator("#mark").click();
-  assert.equal(await page.locator("#summary").innerText(), "1 rep marked.");
+  assert.equal(await page.locator("#summary").textContent(), "1 rep marked.");
   assert.equal(modelRequests, 0);
+  assert.match(
+    await page.locator("#observation").innerText(),
+    /manual markers/,
+  );
   await page.unroute("**/pose.task");
   await page.locator("#exercise").selectOption("squat");
 
@@ -107,7 +109,7 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
   assert.ok(
     await page.locator("#frame").evaluate((image) => image.naturalWidth > 0),
   );
-  assert.match(await page.locator("#summary").innerText(), /complete reps/);
+  assert.match(await page.locator("#summary").textContent(), /complete reps/);
   await page.getByRole("button", { name: "Mark rep at playhead" }).click();
   await page.getByRole("button", { name: "Half speed" }).click();
   await page.getByRole("button", { name: "Rep 1", exact: true }).click();
@@ -122,9 +124,9 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
     mimeType: "video/webm",
     buffer: original,
   });
-  await page.getByRole("heading", { name: "Push-up set review" }).waitFor();
+  await page.getByRole("heading", { name: "Push-up replay" }).waitFor();
   await ready.waitFor({ timeout: 60000 });
-  assert.match(await page.locator("#summary").innerText(), /Arm unclear/);
+  assert.match(await page.locator("#summary").textContent(), /Arm unclear/);
   await page.getByRole("button", { name: "Enable voice" }).click();
   await page.evaluate(() => window.say("start a power clean set"));
   assert.equal(await page.locator("#exercise").inputValue(), "push-up");
@@ -142,11 +144,13 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
   await ready.waitFor();
   assert.equal(
     await page.locator("#review-title").innerText(),
-    "Power clean set review",
+    "Power clean replay",
   );
   assert.equal(await page.locator("#markers button").count(), 0);
   assert.ok(await page.locator("#overlay-control").isVisible());
-  assert.match(await page.locator("#summary").innerText(), /0 complete reps/);
+  assert.match(await page.locator("#cue").innerText(), /camera/);
+  assert.ok(await page.locator("#watch-cue").isHidden());
+  assert.match(await page.locator("#summary").textContent(), /0 complete reps/);
   await page.locator("#mark").click();
   assert.equal(await page.locator("#markers button").count(), 1);
   await page.evaluate(() => window.say("Hey Coach, replay rep one"));
