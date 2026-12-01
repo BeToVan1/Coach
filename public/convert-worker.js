@@ -18,21 +18,21 @@ self.onmessage = async ({ data: { clip, framesPerSecond } }) => {
         "-vf",
         "fps=" + framesPerSecond + ":start_time=0,scale=w='min(640,iw)':h=-2",
         "-c:v",
-        "mjpeg",
+        "png",
         "-threads",
         "1",
-        "-q:v",
-        "4",
-        "frame-%08d.jpg",
+        "-compression_level",
+        "1",
+        "frame-%08d.png",
       );
       if (code !== 0) throw new Error("Frame extraction failed");
       const names = core.FS.readdir(".")
-        .filter((name) => /^frame-\d+\.jpg$/.test(name))
+        .filter((name) => /^frame-\d+\.png$/.test(name))
         .sort();
       if (!names.length) throw new Error("No readable video frames");
       const images = names.map((name) => {
         const image = new Blob([core.FS.readFile(name)], {
-          type: "image/jpeg",
+          type: "image/png",
         });
         core.FS.unlink(name);
         return image;

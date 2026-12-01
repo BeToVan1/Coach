@@ -24,7 +24,15 @@ test("bodybuilding feedback identifies the measured rep, depth change or faster 
       [first.rep, last.rep],
     );
   assert.match(feedback(squat).observation, /rep 2.*19° less bend/);
+  assert.deepEqual(
+    feedback(squat).evidence.map((m) => m.time),
+    [1, 2.5],
+  );
   last.frames[1].limb.angle = 84;
+  assert.deepEqual(
+    feedback(exercises["push-up"]).evidence.map((m) => m.time),
+    [0, 1, 2, 2.5],
+  );
   assert.match(
     feedback(exercises["push-up"]).observation,
     /1.0 s on rep 1 and 0.5 s on rep 2/,
@@ -41,6 +49,13 @@ test("clean advice points to a sustained change after a detected catch", () => {
   }));
   assert.match(coachSet(clean, frames, [rep]).observation, /20° more bend/);
   assert.equal(coachSet(clean, frames, [rep]).time, 1);
+  assert.deepEqual(
+    coachSet(clean, frames, [rep]).evidence.map((m) => m.time),
+    [1, 1 + 1 / 16],
+  );
+  frames[1].kneeAngle = 129;
+  frames[2].kneeAngle = 132;
+  assert.equal(coachSet(clean, frames, [rep]).evidence[1].time, frames[2].time);
   frames[2].kneeAngle = 150;
   assert.match(coachSet(clean, frames, [rep]).observation, /catch-to-stand/);
 });
@@ -48,6 +63,7 @@ test("untracked movement and manual markers cannot produce technique findings", 
   const { rep, frames } = lower(0, 1, 90);
   const manual = coachSet(exercises.other, [], [{ start: 0, manual: true }]);
   assert.match(manual.observation, /manual markers/);
+  assert.equal(manual.evidence, undefined);
   assert.equal(
     coachSet(squat, frames, [{ start: 0, manual: true }]).time,
     undefined,
@@ -55,4 +71,18 @@ test("untracked movement and manual markers cannot produce technique findings", 
   frames[1].limb = null;
   assert.match(coachSet(squat, frames, [rep]).observation, /track your knee/);
   assert.equal(coachSet(clean, [{ limb: {}, low: true }], []).time, undefined);
+});
+
+test("an unconfirmed clean labels observed rack positions without declaring a catch", () => {
+  const frames = [
+    { time: 0.6, kneeAngle: 135, rack: true, aboveParallel: true },
+    { time: 1.2, kneeAngle: 168, rack: true, aboveParallel: true },
+  ];
+  const feedback = coachSet(clean, frames, []);
+  assert.equal(feedback.time, undefined);
+  assert.match(feedback.observation, /couldn't verify a complete clean/);
+  assert.deepEqual(feedback.evidence, [
+    { phase: "Bent-knee rack position", time: 0.6 },
+    { phase: "Upright rack position", time: 1.2 },
+  ]);
 });

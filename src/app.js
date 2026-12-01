@@ -1,3 +1,4 @@
+import { showEvidence, updateEvidenceLabels } from "./evidence.js";
 import { coachSet } from "./coaching.js";
 import { captureFrames, frameAt, framePlayer } from "./webcam.js";
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
@@ -129,6 +130,8 @@ function convertClip(clip, signal, framesPerSecond) {
 function reset() {
   generation++;
   el("coaching").hidden = true;
+  el("evidence").hidden = true;
+  el("evidence-frames").replaceChildren();
   el("watch-cue").onclick = null;
   el("tracking").open = false;
   selector.disabled = false;
@@ -419,7 +422,13 @@ async function review(blob, name, exerciseId, capture) {
           );
       }
       if (id !== generation) return;
-      finishAnalysis(frames);
+      await finishAnalysis(frames, async (time) => {
+        if (time !== reader.currentTime)
+          await waitForMedia(reader, "seeked", () => {
+            reader.currentTime = time;
+          });
+        return reader;
+      });
     } finally {
       model?.close();
       reader.removeAttribute("src");
@@ -456,6 +465,7 @@ function showCoaching() {
   status(
     activeExercise.landmarks ? "Set feedback ready." : "Manual set ready.",
   );
+  return feedback;
 }
 
 function finishManualReview() {
@@ -463,11 +473,12 @@ function finishManualReview() {
   showCoaching();
 }
 
-function finishAnalysis(frames) {
+async function finishAnalysis(frames, getSource) {
   samples = frames;
   markers = (activeExercise.count ?? countReps)(samples, activeExercise);
   el("rep-count").textContent =
-    markers.length + (markers.length === 1 ? " complete rep" : " complete reps");
+    markers.length +
+    (markers.length === 1 ? " complete rep" : " complete reps");
   const missed = samples.filter((sample) => !sample.limb).length;
   const tempos = markers
     .filter((rep) => rep.bottom !== undefined)
@@ -527,7 +538,26 @@ function finishAnalysis(frames) {
   }
   renderMarkers();
   draw();
-  showCoaching();
+  const feedback = showCoaching();
+  await showEvidence({
+    moments: feedback.evidence,
+    samples,
+    markers,
+    joint: activeExercise.joint ?? "knee",
+    getSource,
+    signal: session.signal,
+    jump(moment) {
+      if (moment.rep) selectRep(moment.rep);
+      if (replay) {
+        replay.pause();
+        replay.seek(moment.time);
+      } else {
+        video.pause();
+        video.currentTime = moment.time;
+      }
+      el("stage").scrollIntoView({ block: "center" });
+    },
+  });
 }
 
 async function reviewFrames(capture, id, source) {
@@ -596,7 +626,12 @@ async function reviewFrames(capture, id, source) {
         ),
       });
     }
-    finishAnalysis(frames);
+    await finishAnalysis(frames, async (time) => {
+      image.src = capture.frames[frameAt(capture.frames, time)].image;
+      await image.decode();
+      return image;
+    });
+    if (id !== generation) return;
     if (
       video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
       !Number.isFinite(video.duration)
@@ -749,6 +784,10 @@ el("mark").onclick = () => {
   markers.push({ start: replay?.time ?? video.currentTime, manual: true });
   markers.sort((a, b) => a.start - b.start);
   renderMarkers();
+  if (samples.length && !el("coaching").hidden) {
+    showCoaching();
+    updateEvidenceLabels(el("evidence-frames"), markers);
+  }
 };
 el("speed").onclick = () => {
   video.playbackRate = video.playbackRate === 1 ? 0.5 : 1;

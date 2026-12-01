@@ -627,3 +627,43 @@ body[data-view="setup"] #placeholder {
     min-height: 28px;
   }
 }
+
+#evidence {
+  margin: 16px 0;
+}
+#evidence h2 {
+  font-size: 24px;
+  margin: 0 0 16px;
+}
+#evidence-frames {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+}
+#evidence figure {
+  margin: 0;
+  min-width: 0;
+  background: #f2f5fa;
+  border-radius: 12px;
+  overflow: hidden;
+}
+#evidence canvas {
+  display: block;
+  width: 100%;
+  height: clamp(215px, 28vw, 320px);
+  object-fit: contain;
+  background: #18223c;
+}
+#evidence figcaption {
+  padding: 12px 14px;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+#evidence figcaption span {
+  color: var(--muted);
+  font-size: 14px;
+}
+#evidence button {
+  margin-top: 4px;
+}
