@@ -1,3 +1,5 @@
+import { findMissedCleans } from "./power-clean.js";
+
 function moment(item, phase, time, detail) {
   return { rep: item.rep, phase, time, detail };
 }
@@ -314,6 +316,39 @@ export function coachSet(exercise, frames, markers) {
     };
   const clean = exercise.name === "Power clean";
   const detected = markers.filter((rep) => !rep.manual);
+  if (clean) {
+    const misses = findMissedCleans(frames).filter(
+      (miss) =>
+        !detected.some((rep) => rep.start <= miss.end && rep.end >= miss.start),
+    );
+    const miss = misses.at(-1);
+    if (miss) {
+      return {
+        assessment:
+          "Likely missed clean. Your hands dropped before you stood up.",
+        headline:
+          "Try a lighter single. Keep your elbows forward as you stand.",
+        observation: `Your hands reached shoulder height at ${miss.catchTime.toFixed(2)} s and dropped at ${miss.release.toFixed(2)} s while your knees were still bent.`,
+        cue: "The load may be too heavy for a repeatable power clean today. On a lighter single, meet the bar on your shoulders with elbows forward, then push through the floor to stand. Add weight once you can repeat that finish. A single camera view cannot separate load from timing or balance.",
+        time: miss.catchTime,
+        moment: "Replay the attempt",
+        evidence: [
+          {
+            phase: "Receiving position",
+            time: miss.catchTime,
+            detail:
+              "Hands reached shoulder height with knees bent. Watch how the receiving position changes from here.",
+          },
+          {
+            phase: "Unfinished recovery",
+            time: miss.release,
+            detail:
+              "Hands moved down from the rack while the knees were still bent.",
+          },
+        ],
+      };
+    }
+  }
   const reliable = detected
     .map((rep) => {
       const start = clean ? rep.catchTime : rep.start;

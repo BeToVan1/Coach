@@ -32,6 +32,7 @@ export function measurePowerClean(landmarks, width, height, exercise) {
   const sample = {
     limb: { points: points.map((p) => [p.x, p.y]) },
     wristY: wrist.y,
+    wristBelowShoulder: wristAtShoulder,
     low: wristAtKnee >= -0.15 && below(wrist, hip) >= 0.35,
     pull: wristAtKnee < -0.15 && wristAtShoulder > 0.42,
   };
@@ -136,4 +137,69 @@ export function countPowerCleans(samples) {
     } else standingSince = null;
   }
   return reps;
+}
+
+// A miss needs a visible end to the attempt. A clip ending mid-catch, or a
+// tracking gap that could hide a successful stand, cannot establish one.
+export function findMissedCleans(samples) {
+  const misses = [];
+  let attempt;
+  let lastTime = -Infinity;
+  for (const frame of samples) {
+    const { time, kneeAngle } = frame;
+    if (!frame.limb || time - lastTime > 0.14) attempt = undefined;
+    lastTime = time;
+    if (!frame.limb) continue;
+
+    if (attempt?.catchTime !== undefined) {
+      if (!Number.isFinite(kneeAngle) || kneeAngle >= 158) {
+        attempt = undefined;
+        continue;
+      }
+      if (frame.rack || frame.nearRack) {
+        attempt.rackSamples++;
+        attempt.lastRack = time;
+        attempt.release = undefined;
+      } else if (
+        attempt.rackSamples >= 2 &&
+        frame.wristBelowShoulder >= 0.7 &&
+        kneeAngle <= 150
+      ) {
+        if (attempt.release === undefined) {
+          // Observe the transition directly from the rack to the lowered hands.
+          if (time - attempt.lastRack > 0.25) {
+            attempt = undefined;
+            continue;
+          }
+          attempt.release = time;
+        }
+        if (time - attempt.release >= 0.1) {
+          misses.push({
+            start: attempt.start,
+            catchTime: attempt.catchTime,
+            release: attempt.release,
+            end: time,
+          });
+          attempt = undefined;
+        }
+      } else {
+        attempt.release = undefined;
+        if (time - attempt.lastRack > 0.25) attempt = undefined;
+      }
+      continue;
+    }
+
+    if (frame.low) attempt = { start: time };
+    else if (attempt) {
+      if (attempt.pullTime === undefined) {
+        if (time - attempt.start > 0.3) attempt = undefined;
+        else if (frame.pull) attempt.pullTime = time;
+      } else if (time - attempt.pullTime > 2.5) attempt = undefined;
+      else if (frame.rack && kneeAngle <= 155) {
+        attempt.catchTime = attempt.lastRack = time;
+        attempt.rackSamples = 1;
+      }
+    }
+  }
+  return misses;
 }

@@ -167,3 +167,51 @@ test("front-rack advice uses a sustained same-side view and distinguishes elbow 
   assert.match(assess().frontRack, /arm was unclear/);
   assert.ok(!assess().evidence.some((m) => m.joint === "elbow"));
 });
+
+test("a visible rack release before standing earns a load cue, while a cut-off or hidden finish does not", () => {
+  const low = { low: true },
+    pull = { pull: true };
+  const rack = { rack: true, kneeAngle: 127, wristBelowShoulder: 0.1 };
+  const down = { low: true, kneeAngle: 99, wristBelowShoulder: 0.95 };
+  const poses = [low, low, pull, rack, rack, rack, down, down, down];
+  const review = (items, markers = []) =>
+    coachSet(
+      clean,
+      items.map((item, i) => ({
+        time: i / 16,
+        limb: item ? {} : null,
+        ...item,
+      })),
+      markers,
+    );
+  const missed = review(poses);
+  assert.match(missed.assessment, /Likely missed clean/);
+  assert.match(missed.headline, /lighter single/);
+  assert.deepEqual(
+    missed.evidence.map((f) => f.time),
+    [3 / 16, 6 / 16],
+  );
+  for (const partial of [
+    poses.slice(0, 6),
+    poses.slice(0, 7),
+    poses.slice(3),
+    [low, pull, rack, rack, null, down, down, down],
+    [low, pull, rack, rack, { ...rack, kneeAngle: 171 }, down, down, down],
+    [low, pull, pull, down, down, down],
+  ])
+    assert.doesNotMatch(review(partial).assessment, /missed/i);
+  const success = { start: 0, catchTime: 3 / 16, end: 7 / 16 };
+  assert.doesNotMatch(review(poses, [success]).assessment, /missed/i);
+  assert.match(
+    review(
+      [
+        ...poses.slice(0, 6),
+        { ...rack, kneeAngle: 172 },
+        { ...rack, kneeAngle: 174 },
+        ...poses,
+      ],
+      [success],
+    ).assessment,
+    /Likely missed clean/,
+  );
+});
