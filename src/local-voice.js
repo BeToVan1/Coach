@@ -1,11 +1,10 @@
+import { exercisePhrases } from "./voice.js";
 import { Model } from "vosk-browser";
 
 // Include an unknown-word alternative so unrelated speech can be rejected.
 const grammar = JSON.stringify([
   "hey coach",
-  "start a squat set",
-  "start a push up set",
-  "start a power clean set",
+  ...exercisePhrases.map((phrase) => `start a ${phrase} set`),
   "start other set",
   "start the set",
   "end the set",

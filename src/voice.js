@@ -1,3 +1,5 @@
+import { exercises } from "./exercises.js";
+
 const numbers =
   "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(
     " ",
@@ -12,21 +14,30 @@ function normalizeSpeech(transcript) {
     .trim();
 }
 
+const spokenExercises = new Map(
+  Object.entries(exercises).map(([id, exercise]) => [
+    normalizeSpeech(exercise.name),
+    id,
+  ]),
+);
+for (const [phrase, id] of [
+  ["other", "other"],
+  ["pushup", "push-up"],
+  ["curl", "biceps-curl"],
+  ["bicep curl", "biceps-curl"],
+  ["rdl", "romanian-deadlift"],
+  ["r d l", "romanian-deadlift"],
+  ["romanian dead lift", "romanian-deadlift"],
+]) {
+  spokenExercises.set(phrase, id);
+}
+export const exercisePhrases = [...spokenExercises.keys()];
+
 export function parseCommand(transcript) {
   const text = normalizeSpeech(transcript);
-  const start =
-    /^start (?:a |the )?(?:(squat|push ?up|power clean|other) )?set$/.exec(
-      text,
-    );
-  if (start) {
-    const exercise = {
-      squat: "squat",
-      pushup: "push-up",
-      "push up": "push-up",
-      "power clean": "power-clean",
-      other: "other",
-    }[start[1]];
-    return { action: "start", exercise };
+  const start = /^start (?:a |the )?(?:(.+) )?set$/.exec(text);
+  if (start && (!start[1] || spokenExercises.has(start[1]))) {
+    return { action: "start", exercise: spokenExercises.get(start[1]) };
   }
   if (/^(end|stop) (the )?set$/.test(text)) return { action: "end" };
   const replay = /^replay rep (\d+|[a-z]+)$/.exec(text);

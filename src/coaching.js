@@ -1,3 +1,4 @@
+import { loweringDuration, reachesBentPosition } from "./reps.js";
 import { findMissedCleans } from "./power-clean.js";
 
 function moment(item, phase, time, detail) {
@@ -194,55 +195,64 @@ function recoveryFrames(item) {
 }
 
 function loweringFrames(item) {
+  const { rep } = item;
+  const curl = rep.top !== undefined;
   return [
     moment(
       item,
-      "Start of descent",
-      item.rep.start,
+      curl ? "Top of curl" : "Start of descent",
+      rep.top ?? rep.start,
       "Use this position as the start of your lowering rhythm.",
     ),
     moment(
       item,
-      "Bottom",
-      item.rep.bottom,
-      `Lowered in ${(item.rep.bottom - item.rep.start).toFixed(2)} s. Compare this bottom position with your other reps from the same angle.`,
+      curl ? "Lower to start" : "Bottom",
+      curl ? rep.end : rep.bottom,
+      `Lowered in ${loweringDuration(rep).toFixed(2)} s. Compare this bottom position with your other reps from the same angle.`,
     ),
   ];
 }
 
 function strengthFeedback(exercise, reps) {
   const squat = exercise.joint === "knee";
+  const turningPoint = exercise.phases?.[1] ?? "Bottom";
+  const curl = exercise.flexionAtTop;
   const first = reps[0];
   const depth = (item) =>
-    item.frames.find((f) => f.time === item.rep.bottom)?.limb?.angle;
-  const descent = (item) => item.rep.bottom - item.rep.start;
+    item.frames.find((f) => f.time === (item.rep.top ?? item.rep.bottom))?.limb
+      ?.angle;
+  const descent = (item) => loweringDuration(item.rep);
   // Compare the athlete to their own first measured rep, allowing for the
   // sampling interval and the uncertainty of a single-camera joint angle.
   for (const later of reps.slice(1)) {
     const change = depth(later) - depth(first);
     if (change >= 15)
       return {
-        headline: `Match rep ${first.number}’s depth if it felt comfortable.`,
+        headline: curl
+          ? `Match the curl range you used on rep ${first.number}.`
+          : `Match rep ${first.number}’s depth if it felt comfortable.`,
         assessment: `Your range shortened on rep ${later.number}.`,
         evidence: [first, later].map((item) =>
           moment(
             item,
-            "Bottom",
-            item.rep.bottom,
+            turningPoint,
+            item.rep.top ?? item.rep.bottom,
             item === first
-              ? "Reference depth for this set."
+              ? "Reference range for this set."
               : "Less joint bend here than in the reference rep.",
           ),
         ),
         metric: {
-          label: "Difference at the bottom",
+          label: `Difference at the ${turningPoint.toLowerCase()}`,
           value: `${Math.round(change)}°`,
         },
-        observation: `At the bottom of rep ${later.number}, your ${exercise.joint} showed about ${Math.round(change)}° less bend than on rep ${first.number}.`,
-        cue: squat
-          ? `Compare your hip and knee position in the two bottom frames. If the depth on rep ${first.number} felt comfortable, use it as your reference through the last squat.`
-          : `Use the bottom frame of rep ${first.number} as a reference. On the next set, aim to bring your chest to that same comfortable height before pressing back up.`,
-        time: later.rep.start,
+        observation: `At the ${turningPoint.toLowerCase()} of rep ${later.number}, your ${exercise.joint} showed about ${Math.round(change)}° less bend than on rep ${first.number}.`,
+        cue:
+          exercise.trainingCue ??
+          (squat
+            ? `Compare your hip and knee position in the two bottom frames. If the depth on rep ${first.number} felt comfortable, use it as your reference through the last squat.`
+            : `Use the bottom frame of rep ${first.number} as a reference. On the next set, aim to bring your chest to that same comfortable height before pressing back up.`),
+        time: later.rep.top ?? later.rep.start,
         moment: `Watch rep ${later.number}`,
       };
     if (
@@ -251,14 +261,14 @@ function strengthFeedback(exercise, reps) {
     )
       return {
         headline: `Match rep ${first.number}’s lowering pace.`,
-        assessment: `Rep ${later.number} reached the bottom sooner than rep ${first.number}.`,
+        assessment: `Rep ${later.number} lowered faster than rep ${first.number}.`,
         evidence: [first, later].flatMap(loweringFrames),
         metric: {
           label: "Later rep descent",
           value: `${descent(later).toFixed(1)} s`,
         },
         observation: `You lowered for about ${descent(first).toFixed(1)} s on rep ${first.number} and ${descent(later).toFixed(1)} s on rep ${later.number}.`,
-        cue: `If the lowering phase on rep ${first.number} felt controlled, use its ${descent(first).toFixed(1)} s rhythm as your reference on the last ${squat ? "squat" : "push-up"}. Compare the start and bottom frames to see how much sooner rep ${later.number} reached the bottom.`,
+        cue: `If the lowering phase on rep ${first.number} felt controlled, use its ${descent(first).toFixed(1)} s rhythm as your reference on the last ${exercise.name.toLowerCase()}. Compare the start and bottom frames to see how much sooner rep ${later.number} reached the bottom.`,
         time: later.rep.start,
         moment: `Watch rep ${later.number}`,
       };
@@ -284,22 +294,28 @@ function strengthFeedback(exercise, reps) {
         value: `${fastest.toFixed(1)}–${slowest.toFixed(1)} s`,
       },
       observation: `Across ${reps.length} tracked reps, your lowering phase ranged from about ${fastest.toFixed(1)} to ${slowest.toFixed(1)} s.`,
-      cue: squat
-        ? "Pick a lowering rhythm and a comfortable depth for the first squat. Aim to repeat both on the last rep."
-        : "Use the first push-up to set your rhythm and chest height at the bottom. Carry those through the final rep.",
-      time: first.rep.start,
+      cue:
+        exercise.trainingCue ??
+        (squat
+          ? "Pick a lowering rhythm and a comfortable depth for the first squat. Aim to repeat both on the last rep."
+          : "Use the first push-up to set your rhythm and chest height at the bottom. Carry those through the final rep."),
+      time: first.rep.top ?? first.rep.start,
       moment: `Watch rep ${first.number}`,
     };
   }
   return {
-    headline: "Use this rep’s depth and pace as your reference.",
+    headline:
+      exercise.trainingCue ??
+      "Use this rep’s depth and pace as your reference.",
     assessment: "One complete rep tracked.",
     evidence: loweringFrames(first),
     metric: { label: "Lowering time", value: `${descent(first).toFixed(1)} s` },
-    observation: `On rep ${first.number}, you lowered for about ${descent(first).toFixed(1)} s before ${squat ? "standing back up" : "pressing back up"}.`,
-    cue: squat
-      ? "Use that rep as your reference. Lower to a repeatable depth, then push the floor away as you stand."
-      : "Use that rep as your reference. Lower your chest under control, then press the floor away while keeping your body moving together.",
+    observation: `On rep ${first.number}, the lowering phase took about ${descent(first).toFixed(1)} s.`,
+    cue:
+      exercise.trainingCue ??
+      (squat
+        ? "Use that rep as your reference. Lower to a repeatable depth, then push the floor away as you stand."
+        : "Use that rep as your reference. Lower your chest under control, then press the floor away while keeping your body moving together."),
     time: first.rep.start,
     moment: `Watch rep ${first.number}`,
   };
@@ -390,24 +406,28 @@ export function coachSet(exercise, frames, markers) {
     return {
       headline: clean
         ? "Keep your near wrist, knee and foot in view."
-        : exercise.joint === "knee"
-          ? "Film side-on with hip, knee and ankle visible."
-          : "Film side-on with shoulder, elbow and wrist visible.",
+        : exercise.joint === "hip"
+          ? "Keep shoulder, hip and knee in the side view."
+          : exercise.joint === "knee"
+            ? "Film side-on with hip, knee and ankle visible."
+            : "Film side-on with shoulder, elbow and wrist visible.",
       assessment: "Tracking was too patchy to judge this set.",
       observation: `I couldn't track your ${clean ? "catch and standing position" : exercise.joint + " through a full rep"} clearly enough to give a technique cue.`,
       cue: clean
         ? "Place the camera around hip height, slightly forward of the plates. Keep your near wrist, knee and foot in view from the floor to the standing finish."
         : exercise.setup,
     };
-  if (!clean && visible.every((f) => f.limb.angle > exercise.bent)) {
+  if (!clean && visible.every((f) => !reachesBentPosition(f, exercise))) {
     const lowest = visible.reduce((a, b) =>
       a.limb.angle <= b.limb.angle ? a : b,
     );
     return {
       evidence: [{ phase: "Smallest visible angle", time: lowest.time }],
       headline: "Film one full rep from the side.",
-      assessment: "The bottom of the rep was unclear.",
-      observation: `Your smallest visible ${exercise.joint} angle was about ${Math.round(lowest.limb.angle)}°. Coach didn't detect the bottom of a ${exercise.name.toLowerCase()}.`,
+      assessment: exercise.flexionAtTop
+        ? "The top of the curl was unclear."
+        : "The bottom of the rep was unclear.",
+      observation: `Your smallest visible ${exercise.joint} angle was about ${Math.round(lowest.limb.angle)}°. Coach didn't detect the ${exercise.flexionAtTop ? "top" : "bottom"} of a ${exercise.name.toLowerCase()}.`,
       cue: "Check the selected exercise and film one complete rep side-on, including the top and bottom, using your usual range of motion.",
     };
   }
@@ -444,13 +464,17 @@ export function coachSet(exercise, frames, markers) {
   return {
     headline: clean
       ? "Film from the floor to the standing finish."
-      : "Start at the top and film through the finish.",
+      : exercise.flexionAtTop
+        ? "Start with your arm down and film the full curl."
+        : "Start at the top and film through the finish.",
     assessment: "No complete rep detected.",
     observation: clean
       ? "I couldn't follow a complete pull, catch and standing finish in order."
-      : `I couldn't follow a complete ${exercise.name.toLowerCase()} from the top, through the bottom and back up.`,
+      : `I couldn't follow a complete ${exercise.name.toLowerCase()} from the starting position and back.`,
     cue: clean
       ? "Start the clip before the pull and keep recording until you're fully standing with the bar racked."
-      : "Start recording at the top and let the final rep finish on camera so I can compare both phases.",
+      : exercise.trainingCue
+        ? exercise.setup
+        : "Start recording at the top and let the final rep finish on camera so I can compare both phases.",
   };
 }

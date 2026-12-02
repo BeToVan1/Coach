@@ -3,7 +3,7 @@ import { coachSet } from "./coaching.js";
 import { captureFrames, frameAt, framePlayer } from "./webcam.js";
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { fixWebmDuration } from "@fix-webm-duration/fix";
-import { countReps, measureJoint } from "./reps.js";
+import { countReps, measureJoint, loweringDuration } from "./reps.js";
 import { exercises } from "./exercises.js";
 import { setupVoice } from "./voice.js";
 
@@ -497,8 +497,8 @@ async function finishAnalysis(frames, getSource) {
     (markers.length === 1 ? " complete rep" : " complete reps");
   const missed = samples.filter((sample) => !sample.limb).length;
   const tempos = markers
-    .filter((rep) => rep.bottom !== undefined)
-    .map((rep) => rep.bottom - rep.start)
+    .filter((rep) => rep.bottom !== undefined || rep.top !== undefined)
+    .map(loweringDuration)
     .sort((a, b) => a - b);
   const mid = Math.floor(tempos.length / 2);
   const median =
@@ -540,7 +540,9 @@ async function finishAnalysis(frames, getSource) {
         activeExercise.extended +
         "°, ≤" +
         activeExercise.bent +
-        "°, then ≥" +
+        (activeExercise.bentAtKneeHeight
+          ? `° (or ≤${activeExercise.bentAtKneeHeight}° with the wrist at knee height), then ≥`
+          : "°, then ≥") +
         activeExercise.extended +
         "°.";
     }
@@ -686,9 +688,9 @@ function selectRep(rep) {
           ["Stand", rep.end],
         ]
       : [
-          ["Start", rep.start],
-          ["Bottom", rep.bottom],
-          ["Finish", rep.end],
+          [activeExercise.phases?.[0] ?? "Start", rep.start],
+          [activeExercise.phases?.[1] ?? "Bottom", rep.top ?? rep.bottom],
+          [activeExercise.phases?.[2] ?? "Finish", rep.end],
         ];
   for (const [name, time] of phases) {
     const button = document.createElement("button");
@@ -715,7 +717,7 @@ function renderMarkers() {
         ? "Manual marker"
         : rep.catchTime !== undefined
           ? "Catch at " + rep.catchTime.toFixed(2) + " s"
-          : "Descent " + (rep.bottom - rep.start).toFixed(1) + " s";
+          : "Descent " + loweringDuration(rep).toFixed(1) + " s";
       button.onclick = () => {
         selectRep(rep);
         playFrom(rep.start);

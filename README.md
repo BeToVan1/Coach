@@ -1,6 +1,6 @@
 # Coach
 
-Get post-set coaching on a laptop from a webcam recording or saved video. Coach counts squats, push-ups and power cleans after recording. You can add rep markers for any exercise. Recordings contain video only and stay in the browser until you save them.
+Get post-set coaching on a laptop from a webcam recording or saved video. Coach counts squats, push-ups, power cleans, Romanian deadlifts, bench presses and biceps curls after recording. You can add rep markers for any exercise. Recordings contain video only and stay in the browser until you save them.
 
 ## Run locally
 
@@ -17,21 +17,24 @@ To run the saved-recording browser regression, install the test browser once wit
 
 ## First workout
 
-1. Choose an exercise before opening a video or starting a recording. Follow the framing hint. For squats and push-ups, begin at the top. For power cleans, include the low setup before the first pull.
+1. Choose an exercise before opening a video or starting a recording. Follow the framing hint. For squats, push-ups and bench presses, begin at the top. Start Romanian deadlifts standing and curls with your arms down. For power cleans, include the low setup before the first pull.
 2. Select **Open camera**, **Start set**, then **End set**. You can also use **Open video** to review a saved set under the selected exercise.
 3. In **Feedback**, read the assessment and next-set cue alongside the replay. Coach judges receiving height from the visible hip and knee, uses recovery time as a within-set reference, and compares lowering pace and range across tracked squats or push-ups. Select a rep to see its measured phase times. **Next set** returns to setup, and **Feedback** reopens the current set until you start another capture or import. **Annotated frames** shows the actual moments behind a measured cue, with the joint marked and its estimated angle displayed. Select a timestamp to pause the replay at that frame. Select the suggested replay to watch the movement, or select a numbered rep to replay it. Use **Half speed** to inspect the movement. In manual mode, seek to the beginning of each rep and select **Mark rep at playhead**. You can also add markers for missed automatic reps.
 4. **Save clip** downloads the original recording. Starting another set or leaving the page clears the current review and its markers.
 
-Coaching runs locally using rules over the measured pose. For cleans it looks at the catch and recovery. The front-rack frame highlights the visible elbow angle and rings the wrist. Coach compares elbow and wrist height to the same shoulder in the image. Wrist bend, grip pressure and bar contact are outside this measurement. For squats and push-ups it compares lowering time and joint bend across tracked reps. Limited tracking produces a camera or recording cue. Other exercises use manual comparison. Coaching cues draw on the [Catalyst Athletics power clean guide](https://www.catalystathletics.com/exercise/67/Power-Clean/) and the ACE exercise guides for the [squat](https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/) and [push-up](https://www.acefitness.org/resources/everyone/exercise-library/41/push-up/).
+Coaching runs locally using rules over the measured pose. For cleans it looks at the catch and recovery. The front-rack frame highlights the visible elbow angle and rings the wrist. Coach compares elbow and wrist height to the same shoulder in the image. Wrist bend, grip pressure and bar contact are outside this measurement. For squats and push-ups it compares lowering time and joint bend across tracked reps. Limited tracking produces a camera or recording cue. The new hinge, press and curl modes compare range and lowering time across reps. Other exercises use manual comparison. Coaching cues draw on the [Catalyst Athletics power clean guide](https://www.catalystathletics.com/exercise/67/Power-Clean/) and the ACE exercise guides for the [squat](https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/) and [push-up](https://www.acefitness.org/resources/everyone/exercise-library/41/push-up/).
 
 | Exercise | What Coach tracks | Rep detection |
 | --- | --- | --- |
 | Squat | Hip, knee and ankle on the more visible side | Knee angle ≥158°, then ≤112°, then ≥158° |
 | Push-up | Shoulder, elbow and wrist on the more visible side | Elbow angle ≥155°, then ≤100°, then ≥155° |
 | Power clean (experimental) | Wrist, elbow, shoulder, hip, knee and ankle on a visible side | Low setup near the knees, pull, front-rack catch above parallel, then a standing finish in the rack |
+| Romanian deadlift | Shoulder, hip and knee from the side | Standing hip angle ≥158°, hinge ≤120° (or ≤145° with the visible wrist reaching knee height), then standing again |
+| Bench press | Shoulder, elbow and wrist from bench height | Elbow ≥155° with wrist above elbow, ≤105° at the bottom, then press to extension |
+| Biceps curl | Same-side shoulder, elbow and wrist during a simultaneous curl | Elbow ≥150° with hand down, ≤75° at the top, then lower to extension |
 | Other exercise | Manual replay | Mark each rep at the playhead |
 
-For squats and push-ups, Coach samples pose eight times per second. Each rep takes at least 0.45 seconds from the last extended sample to the return. All three landmarks on one side must be in frame with visibility of at least 0.65. Gaps of more than 0.4 seconds between reliable samples reset the sequence. The thresholds are initial counting heuristics. Compare the count with your own recordings before relying on it.
+For the strength lifts other than power cleans, Coach samples pose eight times per second. Each rep takes at least 0.45 seconds from the last extended sample to the return. All three landmarks on one side must be in frame with visibility of at least 0.65. Gaps of more than 0.4 seconds between reliable samples reset the sequence. The thresholds are initial counting heuristics. Compare the count with your own recordings before relying on it.
 
 For power cleans, Coach targets 16 samples per second and uses wrist position as a proxy for the bar. Frame the whole body and keep the near wrist and elbow visible during the catch. When Coach sees a pull and a catch followed by lowered hands before standing, it flags a likely missed recovery and links both frames. A lighter practice single can help you test the finish. Clip timing alone cannot establish that a load was too heavy. A complete rep needs an observed pull, a shoulder-height catch with bent knees, and at least 0.1 seconds of visible standing finish. A gap longer than 0.25 seconds resets the sequence. These are initial pose-based estimates. Occlusion, very shallow catches and unusual camera angles can cause misses. Review the numbered markers and add missed reps at the playhead.
 
@@ -39,7 +42,7 @@ For power cleans, Coach targets 16 samples per second and uses wrist position as
 
 Select **Enable voice** and allow microphone access. With the Coach page open and listening, say **“Hey Coach, start a push-up set.”** You can also say **“Hey Coach”** on its own. When the status reads **Listening for your command…**, give one command within eight seconds. Use the wake phrase again for each new command.
 
-- **“Hey Coach, start set”** records the selected exercise. You can also name a squat, push-up, or power clean set.
+- **“Hey Coach, start set”** records the selected exercise. Name any listed lift, for example **“Hey Coach, start a bench press set.”** “Curl” and “RDL” also select their respective lifts.
 - **“Hey Coach, end set”** finishes recording.
 - **“Hey Coach, replay rep two”** plays the second marker during review.
 
