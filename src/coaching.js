@@ -322,6 +322,7 @@ function strengthFeedback(exercise, reps) {
 }
 
 export function coachSet(exercise, frames, markers) {
+  if (exercise.coach) return exercise.coach(exercise, frames, markers);
   if (!exercise.landmarks)
     return {
       headline: "Mark your first and last reps to compare depth.",

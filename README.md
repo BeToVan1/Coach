@@ -1,6 +1,6 @@
 # Coach
 
-Get post-set coaching on a laptop from a webcam recording or saved video. Coach counts squats, push-ups, power cleans, Romanian deadlifts, bench presses and biceps curls after recording. You can add rep markers for any exercise. Recordings contain video only and stay in the browser until you save them.
+Get post-set coaching on a laptop from a webcam recording or saved video. Coach counts squats, push-ups, power cleans, Romanian deadlifts, bench presses, biceps curls and running jumps after recording. You can add rep markers for any exercise. Recordings contain video only and stay in the browser until you save them.
 
 ## Run locally
 
@@ -32,7 +32,12 @@ Coaching runs locally using rules over the measured pose. For cleans it looks at
 | Romanian deadlift | Shoulder, hip and knee from the side | Standing hip angle ≥158°, hinge ≤120° (or ≤145° with the visible wrist reaching knee height), then standing again |
 | Bench press | Shoulder, elbow and wrist from bench height | Elbow ≥155° with wrist above elbow, ≤105° at the bottom, then press to extension |
 | Biceps curl | Same-side shoulder, elbow and wrist during a simultaneous curl | Elbow ≥150° with hand down, ≤75° at the top, then lower to extension |
+| Running jump | Final two approach contacts and visible arm swing | Moving approach, airborne feet and rising hips, then landing |
 | Other exercise | Manual replay | Mark each rep at the playhead |
+
+**Running jump (experimental)** is for two-foot approach jumps. Choose **Running jump** or say **“Hey Coach, start a running jump set.”** Use a fixed side view on level ground and include one athlete’s last three steps, shoes, hands and landing. Coach targets 24 samples per second and looks for horizontal approach movement followed by rising hips, both feet in the air and a return to the floor.
+
+Select a jump to replay the estimated takeoff, apex and landing. When both shoe contacts are distinct, the penultimate and final plant frames mark each foot and show the elapsed time between them. When the same wrist is visible through the plant and takeoff, compare the backswing and arm-drive frames. The cue describes that wrist. Occlusion, panning and an approach toward the lens can hide the sequence. The coaching cue follows the [University of Calgary approach jump drill](https://ucalgary.ca/shred-injuries/all-sports/volleyball/approach-jumps-controlled).
 
 For the strength lifts other than power cleans, Coach samples pose eight times per second. Each rep takes at least 0.45 seconds from the last extended sample to the return. All three landmarks on one side must be in frame with visibility of at least 0.65. Gaps of more than 0.4 seconds between reliable samples reset the sequence. The thresholds are initial counting heuristics. Compare the count with your own recordings before relying on it.
 

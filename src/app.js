@@ -47,13 +47,14 @@ function updateHeading() {
   const exercise =
     view === "feedback" ? activeExercise : exercises[selector.value];
   el("discipline").textContent =
-    exercise === exercises["power-clean"]
+    exercise.discipline ??
+    (exercise === exercises["power-clean"]
       ? "Olympic weightlifting"
       : exercise === exercises.other
         ? "General training"
-        : "Bodybuilding";
+        : "Bodybuilding");
   el("page-title").textContent =
-    view === "setup" ? "Set up your lift" : exercise.name;
+    view === "setup" ? "Set up your exercise" : exercise.name;
 }
 
 function setView(view) {
@@ -492,9 +493,9 @@ function finishManualReview() {
 async function finishAnalysis(frames, getSource) {
   samples = frames;
   markers = (activeExercise.count ?? countReps)(samples, activeExercise);
-  el("rep-count").textContent =
-    markers.length +
-    (markers.length === 1 ? " complete rep" : " complete reps");
+  const unit = activeExercise === exercises["running-jump"] ? "jump" : "rep";
+  const count = `${markers.length} complete ${unit}${markers.length === 1 ? "" : "s"}`;
+  el("rep-count").textContent = count;
   const missed = samples.filter((sample) => !sample.limb).length;
   const tempos = markers
     .filter((rep) => rep.bottom !== undefined || rep.top !== undefined)
@@ -504,8 +505,8 @@ async function finishAnalysis(frames, getSource) {
   const median =
     tempos.length % 2 ? tempos[mid] : (tempos[mid - 1] + tempos[mid]) / 2;
   el("summary").textContent =
-    markers.length +
-    (markers.length === 1 ? " complete rep." : " complete reps.") +
+    count +
+    "." +
     (tempos.length ? " Median descent " + median.toFixed(1) + " s." : "") +
     (missed
       ? " " +
@@ -679,9 +680,13 @@ function selectRep(rep) {
   el("phase-row").hidden = !rep || rep.manual;
   el("phases").replaceChildren();
   if (!rep || rep.manual) return;
-  el("phase-title").textContent = "Rep " + (index + 1) + " · Lift phases";
-  const phases =
-    rep.catchTime !== undefined
+  const jump = rep.takeoff !== undefined;
+  el("phase-title").textContent = jump
+    ? "Jump " + (index + 1) + " · Approach and flight"
+    : "Rep " + (index + 1) + " · Lift phases";
+  const phases = activeExercise.replayPhases
+    ? activeExercise.replayPhases(rep).map((m) => [m.phase, m.time])
+    : rep.catchTime !== undefined
       ? [
           ["Pull", rep.start],
           ["Catch", rep.catchTime],
@@ -712,12 +717,16 @@ function renderMarkers() {
   el("markers").replaceChildren(
     ...markers.map((rep, index) => {
       const button = document.createElement("button");
-      button.textContent = "Rep " + (index + 1);
+      button.textContent =
+        (activeExercise === exercises["running-jump"] ? "Jump " : "Rep ") +
+        (index + 1);
       button.title = rep.manual
         ? "Manual marker"
-        : rep.catchTime !== undefined
-          ? "Catch at " + rep.catchTime.toFixed(2) + " s"
-          : "Descent " + loweringDuration(rep).toFixed(1) + " s";
+        : rep.takeoff !== undefined
+          ? "Takeoff at " + rep.takeoff.toFixed(2) + " s"
+          : rep.catchTime !== undefined
+            ? "Catch at " + rep.catchTime.toFixed(2) + " s"
+            : "Descent " + loweringDuration(rep).toFixed(1) + " s";
       button.onclick = () => {
         selectRep(rep);
         playFrom(rep.start);
@@ -774,6 +783,11 @@ function draw() {
     if (i) ctx.lineTo(x * canvas.width, y * canvas.height);
     else ctx.moveTo(x * canvas.width, y * canvas.height);
   });
+  for (const arm of sample.arms ?? []) {
+    if (!arm) continue;
+    ctx.moveTo(arm.shoulder[0] * canvas.width, arm.shoulder[1] * canvas.height);
+    ctx.lineTo(arm.wrist[0] * canvas.width, arm.wrist[1] * canvas.height);
+  }
   ctx.strokeStyle = "#b2ff8f";
   ctx.lineWidth = Math.max(3, canvas.width / 180);
   ctx.stroke();

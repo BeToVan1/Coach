@@ -1,4 +1,10 @@
 import { measurePowerClean, countPowerCleans } from "./power-clean.js";
+import {
+  measureRunningJump,
+  countRunningJumps,
+  jumpPhases,
+  coachRunningJump,
+} from "./running-jump.js";
 
 const armLandmarks = [
   [11, 13, 15],
@@ -89,6 +95,22 @@ export const exercises = {
     flexionAtTop: true,
     phases: ["Arms down", "Top of curl", "Lower to start"],
     trainingCue: "Keep your upper arms still as you lower the weight.",
+  },
+  "running-jump": {
+    name: "Running jump",
+    discipline: "Athletic training",
+    setup:
+      "Use a fixed side view on level ground. Film one athlete’s last three steps, two-foot takeoff and landing. Keep shoes and hands in frame.",
+    framesPerSecond: 24,
+    limb: "Feet or hips",
+    landmarks: [
+      [23, 27, 29, 31],
+      [24, 28, 30, 32],
+    ],
+    measure: measureRunningJump,
+    count: countRunningJumps,
+    replayPhases: jumpPhases,
+    coach: coachRunningJump,
   },
   other: {
     name: "Other exercise",

@@ -22,6 +22,7 @@ const spokenExercises = new Map(
 );
 for (const [phrase, id] of [
   ["other", "other"],
+  ["approach jump", "running-jump"],
   ["pushup", "push-up"],
   ["curl", "biceps-curl"],
   ["bicep curl", "biceps-curl"],

@@ -130,12 +130,47 @@ function annotatedStill(source, points, angle, joint, markWrist, hip) {
   return canvas;
 }
 
+function jumpStill(source, guide, phase) {
+  const w = source.videoWidth || source.naturalWidth,
+    h = source.videoHeight || source.naturalHeight;
+  const scale = Math.min(1, 900 / Math.max(w, h));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  const points = guide.map(([x, y]) => [x * canvas.width, y * canvas.height]);
+  ctx.beginPath();
+  if (points.length === 2) {
+    ctx.moveTo(...points[0]);
+    ctx.lineTo(...points[1]);
+  }
+  const [x, y] = points.at(-1);
+  const radius = Math.max(5, canvas.height / 45);
+  ctx.moveTo(x + radius, y);
+  ctx.arc(x, y, radius, 0, 2 * Math.PI);
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = "#10223c";
+  ctx.stroke();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#73f3dd";
+  ctx.stroke();
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute(
+    "aria-label",
+    phase +
+      (points.length === 2 ? ", tracked wrist and shoulder" : ", marked foot"),
+  );
+  return canvas;
+}
+
 function labelFrame(item, markers) {
   const number =
     markers.findIndex(
       (rep) => !rep.manual && String(rep.start) === item.dataset.start,
     ) + 1;
-  const title = (number ? `Rep ${number} · ` : "") + item.dataset.phase;
+  const unit = markers[number - 1]?.takeoff !== undefined ? "Jump" : "Rep";
+  const title = (number ? `${unit} ${number} · ` : "") + item.dataset.phase;
   item.querySelector("strong").textContent = title;
   const seek = item.querySelector("button");
   seek.setAttribute("aria-label", `${title}, ${seek.textContent}`);
@@ -207,14 +242,16 @@ export async function showEvidence({
     try {
       const source = await getSource(moment.time);
       if (signal.aborted) return;
-      const still = annotatedStill(
-        source,
-        points,
-        angle,
-        frameJoint,
-        markWrist,
-        sample?.limb?.points?.[3],
-      );
+      const still = moment.guide
+        ? jumpStill(source, moment.guide, moment.phase)
+        : annotatedStill(
+            source,
+            points,
+            angle,
+            frameJoint,
+            markWrist,
+            sample?.limb?.points?.[3],
+          );
       if (still) item.prepend(still);
     } catch {
       // The timestamp link remains usable if the browser cannot extract a still.
