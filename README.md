@@ -45,6 +45,10 @@ For power cleans, Coach targets 16 samples per second and uses wrist position as
 
 ## Voice controls
 
+With voice enabled, Coach confirms recording and replay aloud and speaks the next-set cue for the analyzed exercise. Wait for Coach to finish, then say **“Hey Coach, repeat the cue”** to hear it again. **Hear cue** also works with the microphone off. Select **Stop cue** to interrupt playback.
+
+The app ships local MP3s generated with Qwen3-TTS from the selected Coach voice. The successful running-jump cue uses the original recording. Only the clip for the current action or cue is loaded. New spoken lines need a matching audio file in `public/coach-voice` and entry in `src/spoken-lines.json`.
+
 Select **Enable voice** and allow microphone access. With the Coach page open and listening, say **“Hey Coach, start a push-up set.”** You can also say **“Hey Coach”** on its own. When the status reads **Listening for your command…**, give one command within eight seconds. Use the wake phrase again for each new command.
 
 - **“Hey Coach, start set”** records the selected exercise. Name any listed lift, for example **“Hey Coach, start a bench press set.”** “Curl” and “RDL” also select their respective lifts.

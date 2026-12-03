@@ -6,10 +6,20 @@ import { fixWebmDuration } from "@fix-webm-duration/fix";
 import { countReps, measureJoint, loweringDuration } from "./reps.js";
 import { exercises } from "./exercises.js";
 import { setupVoice } from "./voice.js";
+import { createCoachSpeaker, cueClip } from "./coach-speaker.js";
 
 const el = (id) => document.getElementById(id);
 const video = el("video");
 const canvas = el("overlay");
+let currentCue;
+const speaker = createCoachSpeaker((id, error) => {
+  el("hear-cue").textContent =
+    id && id === currentCue ? "Stop cue" : "Hear cue";
+  el("speech-status").textContent = error ?? (id ? "Coach is speaking." : "");
+});
+function announce(id) {
+  if (el("voice").getAttribute("aria-pressed") === "true") speaker.play(id);
+}
 const status = (message) => {
   if (clipUrl) feedbackStatus = message;
   if (!clipUrl || document.body.dataset.view === "feedback")
@@ -84,6 +94,7 @@ function setView(view) {
 
 function openSetup() {
   if (el("open").disabled) return;
+  speaker.stop();
   if (stream || !clipUrl) reset();
   else {
     replay?.pause();
@@ -138,6 +149,8 @@ function convertClip(clip, signal, framesPerSecond) {
 }
 
 function reset() {
+  speaker.stop();
+  currentCue = undefined;
   generation++;
   el("coaching").hidden = true;
   el("evidence").hidden = true;
@@ -213,6 +226,7 @@ async function camera() {
     if (id === generation) {
       reset();
       status("Camera unavailable. Open a video or retry. " + e.message);
+      announce("camera-unavailable");
     }
   }
 }
@@ -249,6 +263,7 @@ function record() {
       } catch (e) {
         reset();
         status("Recording could not be opened. " + e.message);
+        announce("analysis-unavailable");
       }
     };
     recorder.start();
@@ -258,11 +273,13 @@ function record() {
     el("stop").hidden = false;
     setView("record");
     status("Recording set…");
+    announce("recording");
   } catch (e) {
     status(
       "Recording unavailable. Try Chrome or Edge, or import a clip. " +
         e.message,
     );
+    announce("recording-unavailable");
   }
 }
 
@@ -303,6 +320,7 @@ async function createTracker() {
 
 async function review(blob, name, exerciseId, capture) {
   reset();
+  if (capture) announce("reviewing");
   activeExercise = exercises[exerciseId];
   const interval = sampleInterval(activeExercise);
   el("review-title").textContent = activeExercise.name + " replay";
@@ -367,6 +385,7 @@ async function review(blob, name, exerciseId, capture) {
   } catch (error) {
     if (id !== generation) return;
     status("Could not finish analysis. " + error.message);
+    announce("analysis-unavailable");
     if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
       el("summary").textContent = "Use the playhead to mark reps manually.";
     }
@@ -451,6 +470,9 @@ async function review(blob, name, exerciseId, capture) {
 
 function showCoaching() {
   const feedback = coachSet(activeExercise, samples, markers);
+  const firstResult = el("coaching").hidden;
+  currentCue = cueClip(feedback.headline);
+  el("hear-cue").hidden = !currentCue;
   el("assessment").textContent = feedback.assessment ?? "";
   el("assessment").hidden = !feedback.assessment;
   el("coaching-title").textContent = feedback.headline;
@@ -479,6 +501,8 @@ function showCoaching() {
     };
   }
   el("coaching").hidden = false;
+  if (firstResult && currentCue && document.body.dataset.view === "feedback")
+    announce(currentCue);
   status(
     activeExercise.landmarks ? "Set feedback ready." : "Manual set ready.",
   );
@@ -799,6 +823,10 @@ el("nav-record").onclick = () => {
 };
 el("nav-feedback").onclick = () => setView("feedback");
 el("camera").onclick = camera;
+el("hear-cue").onclick = () => {
+  if (speaker.current === currentCue) speaker.stop();
+  else if (currentCue) speaker.play(currentCue);
+};
 el("record").onclick = record;
 el("stop").onclick = () => {
   el("stop").hidden = true;
@@ -839,27 +867,42 @@ if (video.requestVideoFrameCallback) {
 }
 
 let openingForVoice = false;
-setupVoice(el("voice"), el("voice-status"), async (command) => {
-  if (command.action === "start") {
-    if (openingForVoice || el("open").disabled) return;
-    if (command.exercise) {
-      selector.value = command.exercise;
-      showSetup();
+setupVoice(
+  el("voice"),
+  el("voice-status"),
+  async (command) => {
+    if (command.action === "start") {
+      if (openingForVoice || el("open").disabled) return;
+      if (command.exercise) {
+        selector.value = command.exercise;
+        showSetup();
+      }
+      openingForVoice = true;
+      try {
+        if (!el("record").hidden || (await camera())) record();
+      } finally {
+        openingForVoice = false;
+      }
+    } else if (command.action === "end" && !el("stop").hidden) {
+      el("stop").click();
+    } else if (command.action === "replay" && !el("review").hidden) {
+      setView("feedback");
+      const marker = el("markers").children[command.number - 1];
+      if (marker) {
+        marker.click();
+        announce("replay");
+      } else {
+        el("voice-status").textContent =
+          "Rep " + command.number + " is unavailable in this set.";
+        announce("rep-unavailable");
+      }
+    } else if (command.action === "repeat-cue") {
+      announce(
+        document.body.dataset.view === "feedback" && currentCue
+          ? currentCue
+          : "cue-unavailable",
+      );
     }
-    openingForVoice = true;
-    try {
-      if (!el("record").hidden || (await camera())) record();
-    } finally {
-      openingForVoice = false;
-    }
-  } else if (command.action === "end" && !el("stop").hidden) {
-    el("stop").click();
-  } else if (command.action === "replay" && !el("review").hidden) {
-    setView("feedback");
-    const marker = el("markers").children[command.number - 1];
-    if (marker) marker.click();
-    else
-      el("voice-status").textContent =
-        "Rep " + command.number + " is unavailable in this set.";
-  }
-});
+  },
+  speaker,
+);

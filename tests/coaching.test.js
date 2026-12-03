@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { coachSet } from "../src/coaching.js";
 import { exercises } from "../src/exercises.js";
+import { cueClip } from "../src/coach-speaker.js";
 
 const squat = exercises.squat;
 const clean = exercises["power-clean"];
@@ -24,6 +25,11 @@ test("bodybuilding feedback identifies the measured rep, depth change or faster 
       [first.rep, last.rep],
     );
   assert.match(feedback(squat).observation, /rep 2.*19° less bend/);
+  assert.equal(cueClip(feedback(squat).headline), "match-depth");
+  assert.equal(
+    cueClip(feedback(exercises["biceps-curl"]).headline),
+    "curl-range",
+  );
   assert.deepEqual(
     feedback(squat).evidence.map((m) => m.time),
     [1, 2.5],
@@ -38,6 +44,7 @@ test("bodybuilding feedback identifies the measured rep, depth change or faster 
     /1.0 s on rep 1 and 0.5 s on rep 2/,
   );
   assert.equal(feedback(squat).time, 2);
+  assert.equal(cueClip(feedback(squat).headline), "match-pace");
 });
 test("clean advice points to a sustained change after a detected catch", () => {
   const rep = { start: 0, catchTime: 1, end: 1.3 };

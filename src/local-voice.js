@@ -9,12 +9,20 @@ const grammar = JSON.stringify([
   "start the set",
   "end the set",
   "stop the set",
+  "repeat the cue",
+  "repeat cue",
   "replay rep",
   "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty",
   "[unk]",
 ]);
 
-export async function startLocalVoice({ signal, onReady, onText, onError }) {
+export async function startLocalVoice({
+  signal,
+  onReady,
+  onText,
+  onError,
+  suppressInput,
+}) {
   let stream, context, model, recognizer, capture, timeout;
   signal.addEventListener(
     "abort",
@@ -63,8 +71,10 @@ export async function startLocalVoice({ signal, onReady, onText, onError }) {
       recognizer.on("result", ({ result }) => {
         if (!signal.aborted && result.text) onText(result.text);
       });
-      capture.port.onmessage = ({ data }) =>
+      capture.port.onmessage = ({ data }) => {
+        if (suppressInput?.()) data.fill(0);
         recognizer.acceptWaveformFloat(data, context.sampleRate);
+      };
       source.connect(capture);
       // The worklet writes silence to its output. Keep the microphone graph running.
       capture.connect(context.destination);

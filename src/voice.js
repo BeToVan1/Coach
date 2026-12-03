@@ -41,6 +41,7 @@ export function parseCommand(transcript) {
     return { action: "start", exercise: spokenExercises.get(start[1]) };
   }
   if (/^(end|stop) (the )?set$/.test(text)) return { action: "end" };
+  if (/^repeat (the )?cue$/.test(text)) return { action: "repeat-cue" };
   const replay = /^replay rep (\d+|[a-z]+)$/.exec(text);
   if (replay) {
     const number = Number(replay[1]) || numbers.indexOf(replay[1]) + 1;
@@ -50,7 +51,7 @@ export function parseCommand(transcript) {
   return null;
 }
 
-export function setupVoice(button, feedback, run) {
+export function setupVoice(button, feedback, run, speaker) {
   const Recognition =
     window.SpeechRecognition || window.webkitSpeechRecognition;
   let standby = "Listening for “Hey Coach”.";
@@ -64,6 +65,7 @@ export function setupVoice(button, feedback, run) {
   }
 
   function hear(transcript) {
+    if (speaker?.speaking) return;
     const text = normalizeSpeech(transcript);
     if (!text) return;
     const wake = /^hey coach(?: (.*))?$/.exec(text);
@@ -91,6 +93,7 @@ export function setupVoice(button, feedback, run) {
   let recognition;
   let preferLocal = !Recognition;
   function stop(message) {
+    speaker?.stop();
     const native = recognition;
     recognition = null;
     session?.abort();
@@ -125,6 +128,7 @@ export function setupVoice(button, feedback, run) {
       if (signal.aborted) return;
       await startLocalVoice({
         signal,
+        suppressInput: () => speaker?.speaking,
         onReady: () => {
           if (!signal.aborted) feedback.textContent = standby;
         },
@@ -152,6 +156,8 @@ export function setupVoice(button, feedback, run) {
 
   button.onclick = () => {
     if (session) return stop("Voice is off.");
+    // A tap unlocks later hands-free playback once analysis finishes.
+    speaker?.unlock().catch(() => {});
     session = new AbortController();
     const { signal } = session;
     button.setAttribute("aria-pressed", "true");

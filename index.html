@@ -133,6 +133,7 @@
           <article class="card cue-card">
             <div class="eyebrow">Next-set cue</div>
             <h2 id="coaching-title"></h2>
+            <button id="hear-cue" class="outline" type="button">Hear cue</button>
             <button id="watch-cue" class="primary" hidden></button>
           </article>
         </section>
@@ -176,11 +177,14 @@
       <a id="save" hidden download>Save clip</a>
       <footer>
         <span id="voice-status" role="status"></span>
+        <span id="speech-status" role="status"></span>
         <details>
           <summary>Voice controls and microphone use</summary>
           <p id="voice-info">
             Say “Hey Coach, start a push-up set”, “Hey Coach, end set”, or “Hey
-            Coach, replay rep two”. While voice is enabled, your browser may
+            Coach, replay rep two”. Coach speaks your next-set cue after analysis.
+            When Coach finishes speaking, say “Hey Coach, repeat the cue” to hear it again.
+            While voice is enabled, your browser may
             send microphone audio to its speech service, including while waiting
             for the wake phrase. If that service is unreachable, Coach switches
             to on-device recognition.

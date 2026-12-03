@@ -15,6 +15,15 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
   });
   t.after(() => browser.close());
   const page = await browser.newPage();
+  const spokenRequests = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/coach-voice/")) spokenRequests.push(path);
+  });
+  const quiet = () =>
+    page.waitForFunction(
+      () => document.querySelector("#speech-status").textContent === "",
+    );
   // Supply recognition results deterministically. Audio transcription belongs to the browser.
   await page.addInitScript(() => {
     window.SpeechRecognition = class {
@@ -136,11 +145,24 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
   await page.getByRole("heading", { name: "Push-up replay" }).waitFor();
   await ready.waitFor({ timeout: 60000 });
   assert.match(await page.locator("#summary").textContent(), /Arm unclear/);
+  assert.deepEqual(spokenRequests, []);
+  // Manual playback works before enabling the microphone.
+  await page.getByRole("button", { name: "Hear cue" }).click();
+  await page.getByRole("button", { name: "Stop cue" }).waitFor();
+  await quiet();
+  assert.equal(spokenRequests.at(-1), "/coach-voice/arm-view.mp3");
   await page.getByRole("button", { name: "Enable voice" }).click();
   await page.evaluate(() => window.say("start a power clean set"));
   assert.equal(await page.locator("#exercise").inputValue(), "push-up");
   await page.evaluate(() => window.say("Hey Coach, start a power clean set."));
   await page.locator("#stop").waitFor();
+  await page.evaluate(() => window.say("Hey Coach, end set"));
+  assert.ok(
+    await page.locator("#stop").isVisible(),
+    "Ignore recognition during the spoken recording confirmation",
+  );
+  await quiet();
+  assert.equal(spokenRequests.at(-1), "/coach-voice/recording.mp3");
   assert.equal(await page.locator("#exercise").inputValue(), "power-clean");
   await page.waitForFunction(
     () => document.querySelector("video").currentTime > 0.5,
@@ -164,6 +186,11 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
   );
   assert.ok(await page.locator("#watch-cue").isHidden());
   assert.match(await page.locator("#summary").textContent(), /0 complete reps/);
+  await quiet();
+  assert.equal(spokenRequests.at(-1), "/coach-voice/clean-view.mp3");
+  await page.evaluate(() => window.say("Hey Coach, repeat the cue"));
+  await page.getByRole("button", { name: "Stop cue" }).click();
+  assert.equal(await page.locator("#speech-status").textContent(), "");
   await page.locator("#mark").click();
   assert.equal(await page.locator("#markers button").count(), 1);
   await page.evaluate(() => window.say("Hey Coach, replay rep one"));

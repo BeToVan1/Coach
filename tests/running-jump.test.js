@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { exercises } from "../src/exercises.js";
 import { coachSet } from "../src/coaching.js";
+import { cueClip } from "../src/coach-speaker.js";
 import { exercisePhrases, parseCommand } from "../src/voice.js";
 
 const jump = exercises["running-jump"];
@@ -61,6 +62,7 @@ test("approach jumps in either direction link the last two contacts and same-arm
     );
     const feedback = coachSet(jump, frames, reps);
     assert.match(feedback.assessment, /swung back and rose/);
+    assert.equal(cueClip(feedback.headline), "jump-timing");
     assert.equal(feedback.metric.value, "0.21 s");
     assert.equal(feedback.evidence.length, 4);
     assert.ok(feedback.evidence.every((m) => m.rep === rep && m.guide.length));
