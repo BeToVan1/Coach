@@ -81,6 +81,27 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
   assert.ok(await page.locator("#video").isVisible());
   await page.locator("#mark").click();
   assert.equal(await page.locator("#summary").textContent(), "1 rep marked.");
+  await page.locator("#log-reviewed").click();
+  assert.equal(
+    await page.getByLabel("Reps", { exact: true }).inputValue(),
+    "1",
+  );
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Edit logged set" }).click();
+  await page.locator("#cancel-entry").click();
+  await page.locator("#nav-log").click();
+  assert.equal(
+    await page.locator("#workout-total").textContent(),
+    "1 set · 1 rep",
+  );
+  assert.match(
+    await page.locator("#workout-list").innerText(),
+    /Other exercise/,
+  );
+  await page.locator("#nav-feedback").click();
   assert.equal(modelRequests, 0);
   assert.ok(await page.locator("#observation").isHidden());
   await page.getByText("Coaching details", { exact: true }).click();

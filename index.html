@@ -52,6 +52,11 @@
           <svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg
           >Feedback
         </button>
+        <button id="nav-log">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5" /></svg
+          >Log
+        </button>
       </nav>
       <div class="voice-dock">
         <svg class="icon" aria-hidden="true"><use href="#i-mic" /></svg
@@ -63,17 +68,55 @@
     <main>
       <header>
         <div class="topline">
-          <span class="eyebrow" id="discipline">Bodybuilding</span
-          ><button id="next-set" class="outline" hidden>
-            <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg
-            >Next set
-          </button>
+          <span class="eyebrow" id="discipline">Bodybuilding</span>
+          <div class="actions">
+            <button id="log-reviewed" class="primary" hidden>
+              Log this set
+            </button>
+            <button id="next-set" class="outline" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg
+              >Next set
+            </button>
+          </div>
         </div>
         <h1 id="page-title">Set up your exercise</h1>
       </header>
       <p id="status" role="status">
         Open your camera or choose a recorded set.
       </p>
+      <section id="daily-log" hidden aria-label="Daily log">
+        <div class="log-datebar">
+          <button class="outline" id="log-prev" aria-label="Previous day">
+            ‹
+          </button>
+          <input id="log-day" type="date" aria-label="Log date" required />
+          <button class="outline" id="log-next" aria-label="Next day">›</button>
+          <button id="log-today">Today</button>
+        </div>
+        <div class="log-columns">
+          <section class="card log-card">
+            <div class="log-heading">
+              <h2>Workout</h2>
+              <button class="primary" id="add-workout">Log set</button>
+            </div>
+            <p class="log-total" id="workout-total"></p>
+            <ul id="workout-list" aria-label="Logged sets"></ul>
+          </section>
+          <section class="card log-card">
+            <div class="log-heading">
+              <h2>Nutrition</h2>
+              <button class="primary" id="add-meal">Log meal</button>
+            </div>
+            <p class="log-total" id="nutrition-total"></p>
+            <dl id="macro-totals"></dl>
+            <p id="macro-note" hidden>
+              Totals include only the values you entered.
+            </p>
+            <ul id="meal-list" aria-label="Logged meals"></ul>
+          </section>
+        </div>
+        <p class="storage-note">Saved in this browser on this device.</p>
+      </section>
       <div class="workspace">
         <section class="media" aria-labelledby="review-title">
           <div id="stage" aria-label="Workout video">
@@ -175,6 +218,82 @@
         </details>
       </section>
       <a id="save" hidden download>Save clip</a>
+      <p id="log-message" role="status"></p>
+      <dialog id="entry-dialog" aria-labelledby="entry-title">
+        <form id="entry-form">
+          <h2 id="entry-title">Log set</h2>
+          <label>Date<input type="date" name="day" required /></label>
+          <fieldset id="set-fields">
+            <label
+              >Exercise<input
+                name="exercise"
+                list="exercise-names"
+                maxlength="100"
+                required
+            /></label>
+            <datalist id="exercise-names"></datalist>
+            <div class="log-fields">
+              <label
+                >Reps<input type="number" name="reps" min="0" step="1" required
+              /></label>
+              <label
+                >Weight (optional)<input
+                  type="number"
+                  name="load"
+                  min="0"
+                  step="any"
+              /></label>
+              <label
+                >Unit<select name="unit">
+                  <option>lb</option>
+                  <option>kg</option>
+                </select></label
+              >
+            </div>
+            <p id="logged-cue" hidden></p>
+          </fieldset>
+          <fieldset id="meal-fields" disabled hidden>
+            <label
+              >Meal or food<input
+                name="meal"
+                maxlength="120"
+                required
+                placeholder="e.g. Yogurt with berries"
+            /></label>
+            <p>Enter the values for the portion you ate.</p>
+            <div class="log-fields nutrients">
+              <label
+                >Calories (kcal)<input
+                  name="kcal"
+                  type="number"
+                  min="0"
+                  step="any"
+              /></label>
+              <label
+                >Protein (g)<input
+                  name="protein"
+                  type="number"
+                  min="0"
+                  step="any"
+              /></label>
+              <label
+                >Carbs (g)<input name="carbs" type="number" min="0" step="any"
+              /></label>
+              <label
+                >Fat (g)<input name="fat" type="number" min="0" step="any"
+              /></label>
+            </div>
+          </fieldset>
+          <p id="entry-error" role="alert"></p>
+          <div class="log-buttons">
+            <button type="button" id="delete-entry" hidden>Delete</button>
+            <button type="button" class="outline" id="cancel-entry">
+              Cancel
+            </button>
+            <button type="submit" class="primary">Save</button>
+          </div>
+        </form>
+      </dialog>
       <footer>
         <span id="voice-status" role="status"></span>
         <span id="speech-status" role="status"></span>

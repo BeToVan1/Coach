@@ -15,6 +15,12 @@ Open the localhost URL printed in the terminal. First launch downloads Google's 
 
 To run the saved-recording browser regression, install the test browser once with `npx playwright-core install chromium --only-shell`, then run `npm run test:import`. It exercises the download and import flow with a simulated webcam.
 
+## Workout and nutrition log
+
+Open **Log** to see a day's sets, reps, calories and macros. Choose **Log set** for an unfilmed exercise, or select **Log this set** in Feedback to carry over its exercise, marked and detected reps, and coaching cue. Confirm the count and optionally enter weight in pounds or kilograms. Saving the same reviewed set again edits its entry.
+
+Use **Log meal** to enter the calories and macros for the portion you ate. You can leave unknown values blank. Browse previous dates or select **Edit** beside a set or meal to correct or delete it. Entries are stored in this browser profile at the app's address. Clearing site data removes the log.
+
 ## First workout
 
 1. Choose an exercise before opening a video or starting a recording. Follow the framing hint. For squats, push-ups and bench presses, begin at the top. Start Romanian deadlifts standing and curls with your arms down. For power cleans, include the low setup before the first pull.

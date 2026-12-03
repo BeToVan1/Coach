@@ -7,10 +7,12 @@ import { countReps, measureJoint, loweringDuration } from "./reps.js";
 import { exercises } from "./exercises.js";
 import { setupVoice } from "./voice.js";
 import { createCoachSpeaker, cueClip } from "./coach-speaker.js";
+import { setupDailyLog } from "./daily-log.js";
 
 const el = (id) => document.getElementById(id);
 const video = el("video");
 const canvas = el("overlay");
+const dailyLog = setupDailyLog();
 let currentCue;
 const speaker = createCoachSpeaker((id, error) => {
   el("hear-cue").textContent =
@@ -54,6 +56,11 @@ function showSetup() {
 }
 function updateHeading() {
   const view = document.body.dataset.view;
+  if (view === "log") {
+    el("discipline").textContent = "Training journal";
+    el("page-title").textContent = "Daily log";
+    return;
+  }
   const exercise =
     view === "feedback" ? activeExercise : exercises[selector.value];
   el("discipline").textContent =
@@ -73,7 +80,10 @@ function setView(view) {
   el("nav-setup").disabled = locked;
   el("nav-record").disabled = locked;
   el("nav-feedback").disabled = !clipUrl || locked;
-  for (const name of ["setup", "record", "feedback"]) {
+  el("nav-log").disabled = locked;
+  el("daily-log").hidden = view !== "log";
+  el("log-message").textContent = "";
+  for (const name of ["setup", "record", "feedback", "log"]) {
     const button = el("nav-" + name);
     if (name === view) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
@@ -90,6 +100,7 @@ function setView(view) {
     view === "feedback" ? activeExercise.name + " replay" : "Camera preview";
   updateHeading();
   if (view === "feedback") el("status").textContent = feedbackStatus;
+  if (view === "log") dailyLog.render();
 }
 
 function openSetup() {
@@ -149,6 +160,8 @@ function convertClip(clip, signal, framesPerSecond) {
 }
 
 function reset() {
+  dailyLog.resetSet();
+  el("log-reviewed").hidden = true;
   speaker.stop();
   currentCue = undefined;
   generation++;
@@ -501,6 +514,7 @@ function showCoaching() {
     };
   }
   el("coaching").hidden = false;
+  el("log-reviewed").hidden = false;
   if (firstResult && currentCue && document.body.dataset.view === "feedback")
     announce(currentCue);
   status(
@@ -822,6 +836,16 @@ el("nav-record").onclick = () => {
   if (document.body.dataset.view !== "record") camera();
 };
 el("nav-feedback").onclick = () => setView("feedback");
+el("nav-log").onclick = () => {
+  if (document.body.dataset.view === "record") reset();
+  speaker.stop();
+  replay?.pause();
+  video.pause();
+  setView("log");
+};
+el("log-reviewed").onclick = () => {
+  dailyLog.reviewSet(activeExercise.name, markers.length, el("coaching-title").textContent);
+};
 el("camera").onclick = camera;
 el("hear-cue").onclick = () => {
   if (speaker.current === currentCue) speaker.stop();
@@ -871,6 +895,7 @@ setupVoice(
   el("voice"),
   el("voice-status"),
   async (command) => {
+    if (el("entry-dialog").open) return;
     if (command.action === "start") {
       if (openingForVoice || el("open").disabled) return;
       if (command.exercise) {

@@ -671,3 +671,156 @@ body[data-view="setup"] #placeholder {
 #evidence button {
   margin-top: 4px;
 }
+
+body[data-view="log"] :is(.workspace, #review, #save, #status),
+body:not([data-view="feedback"]) #log-reviewed,
+#log-message:empty,
+#entry-error:empty {
+  display: none;
+}
+#log-message,
+#entry-error {
+  margin-top: 12px;
+}
+#daily-log {
+  margin-block: 20px;
+}
+.storage-note {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.log-datebar,
+.log-heading,
+.log-buttons,
+.log-card li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.log-datebar {
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.log-columns,
+.log-fields,
+#macro-totals {
+  display: grid;
+  gap: 14px;
+}
+.log-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.log-heading,
+.log-card li {
+  justify-content: space-between;
+}
+.log-heading h2 {
+  margin: 0;
+}
+.log-card .log-total {
+  font-size: clamp(25px, 3vw, 38px);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  color: var(--blue);
+  margin: 20px 0 10px;
+}
+#macro-totals,
+.log-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#macro-totals {
+  margin: 12px 0;
+}
+#macro-totals dt,
+#macro-note,
+.log-card li p,
+#logged-cue {
+  color: var(--muted);
+  font-size: 14px;
+}
+#macro-totals dd {
+  margin: 2px 0 0;
+  font-weight: 650;
+}
+.log-card ul {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+}
+.log-card li {
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.log-card li p {
+  margin: 4px 0 0;
+}
+.log-card li button {
+  color: var(--blue);
+}
+#entry-dialog {
+  width: min(440px, calc(100% - 28px));
+  max-height: calc(100dvh - 32px);
+  padding: clamp(16px, 4vw, 28px);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  color: inherit;
+}
+#entry-dialog::backdrop {
+  background: rgb(16 29 63 / 52%);
+}
+#entry-form,
+#entry-form fieldset,
+#entry-form label {
+  display: grid;
+  gap: 14px;
+}
+#entry-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+#entry-form label {
+  gap: 5px;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+#entry-form input,
+#entry-form select,
+#log-day {
+  min-width: 0;
+  padding: 8px;
+  min-height: 40px;
+  border: 1px solid #aebbd1;
+  border-radius: 7px;
+  background: white;
+  color: inherit;
+}
+.nutrients {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.log-buttons {
+  justify-content: flex-end;
+}
+#delete-entry {
+  margin-right: auto;
+  color: #97362f;
+}
+#entry-error {
+  color: #97362f;
+}
+@media (max-width: 800px) {
+  .log-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 400px) {
+  .rail nav button {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+}
