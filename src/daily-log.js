@@ -27,6 +27,14 @@ function nutritionSum(entries, key) {
   return known.length ? number.format(known.reduce((a, b) => a + b, 0)) : "—";
 }
 
+function writeEntry(id, original, entry) {
+  const key = prefix + id;
+  if (localStorage.getItem(key) !== original) return false;
+  if (entry) localStorage.setItem(key, JSON.stringify(entry));
+  else localStorage.removeItem(key);
+  return true;
+}
+
 export function setupDailyLog() {
   const day = el("log-day");
   const dialog = el("entry-dialog");
@@ -164,15 +172,12 @@ export function setupDailyLog() {
   }
 
   function persist(entry) {
-    const key = prefix + draft.entry.id;
     try {
-      if (localStorage.getItem(key) !== draft.original) {
+      if (!writeEntry(draft.entry.id, draft.original, entry)) {
         el("entry-error").textContent =
           "This entry changed in another tab. Cancel and reopen it to continue.";
         return;
       }
-      if (entry) localStorage.setItem(key, JSON.stringify(entry));
-      else localStorage.removeItem(key);
     } catch {
       el("entry-error").textContent =
         "Could not save this change. Check the browser’s storage settings and try again.";
@@ -248,6 +253,36 @@ export function setupDailyLog() {
   });
   return {
     render,
+    saveSpoken(command, reviewed) {
+      const isMeal = command.action === "log-meal";
+      const entry = newEntry(isMeal ? "meal" : "set");
+      entry.day = dateKey(new Date());
+      let original = null;
+      if (isMeal) {
+        Object.assign(entry, { name: command.name }, command.values);
+      } else {
+        if (command.exercise) {
+          entry.name = exercises[command.exercise].name;
+          entry.reps = command.reps;
+        } else {
+          if (!reviewed) return null;
+          reviewedId ??= entry.id;
+          entry.id = reviewedId;
+          original = localStorage.getItem(prefix + reviewedId);
+          // Preserve corrections made in the editor when adding weight by voice.
+          Object.assign(entry, original ? JSON.parse(original) : reviewed);
+        }
+        if (command.load !== undefined) {
+          entry.load = command.load;
+          entry.unit = command.unit;
+        }
+      }
+      if (!writeEntry(entry.id, original, entry))
+        throw new Error("Entry changed");
+      day.value = entry.day;
+      render();
+      return entry;
+    },
     resetSet() {
       reviewedId = undefined;
       el("log-reviewed").textContent = "Log this set";

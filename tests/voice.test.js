@@ -1,6 +1,74 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseCommand, setupVoice } from "../src/voice.js";
+import { receiptAudio } from "../src/voice-log.js";
+import lines from "../src/spoken-lines.json" with { type: "json" };
+
+test("spoken logs consume the whole command and preserve quantities and units", () => {
+  for (const weight of ["135 pounds", "one hundred and thirty-five lbs"]) {
+    assert.deepEqual(parseCommand("log that set at " + weight), {
+      action: "log-set",
+      load: 135,
+      unit: "lb",
+    });
+  }
+  assert.deepEqual(
+    parseCommand("log bench press for 5 reps at two point five kilos"),
+    {
+      action: "log-set",
+      exercise: "bench-press",
+      reps: 5,
+      load: 2.5,
+      unit: "kg",
+    },
+  );
+  assert.deepEqual(
+    parseCommand(
+      "Log lunch, 1,200 calories and 35.5g of protein, 0 grams fat.",
+    ),
+    {
+      action: "log-meal",
+      name: "Lunch",
+      values: { kcal: 1200, protein: 35.5, fat: 0 },
+    },
+  );
+  for (const bad of [
+    "log lunch",
+    "log lunch 50",
+    "log dinner 5 cups of protein",
+    "log snack -2 calories",
+    "log lunch 600 calories or 700 calories",
+    "log dinner 10 grams fat and maybe six",
+    "log lunch 5 grams fat and 6 grams fat",
+    "log this set at 135",
+    "log squat 2.5 reps",
+    "log lunch thirty four five calories",
+    "log lunch 600 calories [unk]",
+  ])
+    assert.equal(parseCommand(bad), null, bad);
+  const clips = receiptAudio({
+    kind: "meal",
+    protein: 30.05,
+    fat: 0,
+    kcal: 1200,
+  });
+  assert.deepEqual(clips, [
+    "meal-logged",
+    "num-one",
+    "num-thousand",
+    "num-two",
+    "num-hundred",
+    "log-kcal",
+    "num-thirty",
+    "num-point",
+    "num-zero",
+    "num-five",
+    "log-protein",
+    "num-zero",
+    "log-fat",
+  ]);
+  assert.ok(clips.every((id) => Object.hasOwn(lines, id)));
+});
 
 test("commands distinguish specific exercises and numbered reps from conversation", () => {
   assert.deepEqual(parseCommand("Start a push-up set."), {

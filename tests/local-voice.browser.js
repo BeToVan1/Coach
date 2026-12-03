@@ -47,7 +47,7 @@ test("a speech-service network error recovers locally and spoken audio starts a 
           Uint8Array.from(bytes).buffer,
         );
         source.connect(mic);
-        source.start();
+        source.start(audio.currentTime + 0.25);
       };
       return mic.stream;
     };
@@ -59,6 +59,25 @@ test("a speech-service network error recovers locally and spoken audio starts a 
     .waitFor({ timeout: 60000 });
   const speech = await readFile(
     new URL("./fixtures/start-power-clean.ogg", import.meta.url),
+  );
+  const meal = await readFile(
+    new URL("./fixtures/log-lunch.ogg", import.meta.url),
+  );
+  await page.evaluate((bytes) => window.speakFixture(bytes), [...meal]);
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector("#log-message")
+        .textContent.includes("Lunch logged"),
+    null,
+    { timeout: 20000 },
+  );
+  assert.match(
+    await page.locator("#log-message").innerText(),
+    /400 kcal · 28 g protein/,
+  );
+  await page.waitForFunction(
+    () => document.querySelector("#speech-status").textContent === "",
   );
   await page.evaluate((bytes) => window.speakFixture(bytes), [...speech]);
   await page.locator("#stop").waitFor({ timeout: 15000 });

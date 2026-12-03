@@ -218,5 +218,30 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
   await page.waitForFunction(
     () => Number(document.querySelector("#frame-seek").value) > 0,
   );
+  await quiet();
+  await page.evaluate(() =>
+    window.say("Hey Coach, log that set at 135 pounds"),
+  );
+  assert.match(
+    await page.locator("#log-message").innerText(),
+    /Power clean logged · 1 rep · 135 lb/,
+  );
+  await quiet();
+  await page.evaluate(() =>
+    window.say("Hey Coach, log that set at 60 kilograms"),
+  );
+  await page.locator("#nav-log").click();
+  assert.equal(await page.locator("#workout-list li").count(), 2);
+  assert.match(
+    await page.locator("#workout-list").innerText(),
+    /1 rep · 60 kg/,
+  );
+  await page.evaluate(() =>
+    window.say("Hey Coach, log squat five reps at 135 pounds"),
+  );
+  assert.match(
+    await page.locator("#workout-list").innerText(),
+    /5 reps · 135 lb/,
+  );
   await page.getByRole("button", { name: "Turn voice off" }).click();
 });

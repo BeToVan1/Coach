@@ -22,43 +22,59 @@ export function createCoachSpeaker(onChange) {
     active = undefined;
     playing.request.abort();
     clearTimeout(playing.tail);
-    if (playing.source) {
-      playing.source.onended = null;
-      playing.source.stop();
-      playing.source.disconnect();
+    for (const source of playing.sources) {
+      source.onended = null;
+      source.stop();
+      source.disconnect();
     }
     onChange();
   }
-  async function play(id) {
+  async function play(line) {
     stop();
-    if (!Object.hasOwn(lines, id)) return;
-    const playing = { id, request: new AbortController() };
+    const ids = Array.isArray(line) ? line : [line];
+    if (!ids.length || ids.some((id) => !Object.hasOwn(lines, id))) return;
+    const playing = {
+      id: ids[0],
+      sources: new Set(),
+      request: new AbortController(),
+    };
     active = playing;
-    onChange(id);
+    onChange(playing.id);
     try {
       await unlock();
       if (active !== playing) return;
-      const response = await fetch(`/coach-voice/${id}.mp3`, {
-        signal: playing.request.signal,
-      });
-      if (!response.ok) throw new Error("Audio unavailable");
-      const buffer = await context.decodeAudioData(
-        await response.arrayBuffer(),
+      const buffers = new Map();
+      await Promise.all(
+        [...new Set(ids)].map(async (id) => {
+          const response = await fetch(`/coach-voice/${id}.mp3`, {
+            signal: playing.request.signal,
+          });
+          if (!response.ok) throw new Error("Audio unavailable");
+          buffers.set(
+            id,
+            await context.decodeAudioData(await response.arrayBuffer()),
+          );
+        }),
       );
       if (active !== playing) return;
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.connect(context.destination);
-      source.onended = () => {
-        source.disconnect();
-        playing.source = undefined;
-        // Let the speaker echo decay before accepting another microphone command.
-        playing.tail = setTimeout(() => {
-          if (active === playing) stop();
-        }, 180);
-      };
-      source.start();
-      playing.source = source;
+      let when = context.currentTime;
+      for (const id of ids) {
+        const source = context.createBufferSource();
+        source.buffer = buffers.get(id);
+        source.connect(context.destination);
+        playing.sources.add(source);
+        source.onended = () => {
+          source.disconnect();
+          playing.sources.delete(source);
+          if (!playing.sources.size && active === playing) {
+            playing.tail = setTimeout(() => {
+              if (active === playing) stop();
+            }, 180);
+          }
+        };
+        source.start(when);
+        when += source.buffer.duration;
+      }
     } catch {
       if (active !== playing) return;
       stop();

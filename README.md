@@ -53,13 +53,16 @@ For power cleans, Coach targets 16 samples per second and uses wrist position as
 
 With voice enabled, Coach confirms recording and replay aloud and speaks the next-set cue for the analyzed exercise. Wait for Coach to finish, then say **“Hey Coach, repeat the cue”** to hear it again. **Hear cue** also works with the microphone off. Select **Stop cue** to interrupt playback.
 
-The app ships local MP3s generated with Qwen3-TTS from the selected Coach voice. The successful running-jump cue uses the original recording. Only the clip for the current action or cue is loaded. New spoken lines need a matching audio file in `public/coach-voice` and entry in `src/spoken-lines.json`.
+The app ships local MP3s generated with Qwen3-TTS from the selected Coach voice. The successful running-jump cue uses the original recording. For log readbacks, Coach plays the saved amounts and units in sequence. New spoken lines need a matching audio file in `public/coach-voice` and entry in `src/spoken-lines.json`.
 
 Select **Enable voice** and allow microphone access. With the Coach page open and listening, say **“Hey Coach, start a push-up set.”** You can also say **“Hey Coach”** on its own. When the status reads **Listening for your command…**, give one command within eight seconds. Use the wake phrase again for each new command.
 
 - **“Hey Coach, start set”** records the selected exercise. Name any listed lift, for example **“Hey Coach, start a bench press set.”** “Curl” and “RDL” also select their respective lifts.
 - **“Hey Coach, end set”** finishes recording.
 - **“Hey Coach, replay rep two”** plays the second marker during review.
+- **“Hey Coach, log that set at 135 pounds.”** Saves the reviewed exercise, rep count and coaching cue. Weight is optional. Repeating the command updates the same entry.
+- **“Hey Coach, log bench press for five reps at 60 kilograms.”** Logs an unfilmed set for today. Use a listed exercise, a whole rep count, and pounds or kilograms if you include weight.
+- **“Hey Coach, log lunch, 600 calories and 35 grams of protein.”** Use breakfast, lunch, dinner, snack or meal. Include at least one amount for calories, protein, carbs or fat. Omitted values stay blank. Coach reads the saved quantities aloud and shows the entry in **Log**.
 
 **Turn voice off** stops listening. The wake phrase uses the browser’s speech recognition while the page is running. The browser may send audio to its speech service while listening. If the browser reports a network error or lacks speech recognition, Coach switches to its local English recognizer. Allow microphone access if prompted and wait for **Listening on this device** before speaking. On-device recognition processes audio locally. The first dev start or build downloads and checksum-verifies the approximately 41 MB [Vosk English model](https://alphacephei.com/vosk/models). Subsequent runs reuse the file.
 

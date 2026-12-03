@@ -1,4 +1,5 @@
 import { exercisePhrases } from "./voice.js";
+import { logVocabulary } from "./voice-log.js";
 import { Model } from "vosk-browser";
 
 // Include an unknown-word alternative so unrelated speech can be rejected.
@@ -12,6 +13,9 @@ const grammar = JSON.stringify([
   "repeat the cue",
   "repeat cue",
   "replay rep",
+  ...logVocabulary,
+  "hey coach log lunch six hundred calories and thirty five grams of protein",
+  "hey coach log that set at one hundred thirty five pounds",
   "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty",
   "[unk]",
 ]);

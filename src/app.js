@@ -6,6 +6,7 @@ import { fixWebmDuration } from "@fix-webm-duration/fix";
 import { countReps, measureJoint, loweringDuration } from "./reps.js";
 import { exercises } from "./exercises.js";
 import { setupVoice } from "./voice.js";
+import { receiptAudio } from "./voice-log.js";
 import { createCoachSpeaker, cueClip } from "./coach-speaker.js";
 import { setupDailyLog } from "./daily-log.js";
 
@@ -844,7 +845,11 @@ el("nav-log").onclick = () => {
   setView("log");
 };
 el("log-reviewed").onclick = () => {
-  dailyLog.reviewSet(activeExercise.name, markers.length, el("coaching-title").textContent);
+  dailyLog.reviewSet(
+    activeExercise.name,
+    markers.length,
+    el("coaching-title").textContent,
+  );
 };
 el("camera").onclick = camera;
 el("hear-cue").onclick = () => {
@@ -896,7 +901,41 @@ setupVoice(
   el("voice-status"),
   async (command) => {
     if (el("entry-dialog").open) return;
-    if (command.action === "start") {
+    if (command.action === "log-meal" || command.action === "log-set") {
+      const reviewed = el("log-reviewed").hidden
+        ? null
+        : {
+            name: activeExercise.name,
+            reps: markers.length,
+            cue: el("coaching-title").textContent,
+          };
+      try {
+        const entry = dailyLog.saveSpoken(command, reviewed);
+        if (!entry) {
+          el("voice-status").textContent =
+            "Finish reviewing a set, or name the exercise and rep count.";
+          announce("log-no-set");
+          return;
+        }
+        const details =
+          entry.kind === "meal"
+            ? Object.entries(command.values).map(
+                ([key, value]) =>
+                  value + (key === "kcal" ? " kcal" : " g " + key),
+              )
+            : [
+                entry.reps + (entry.reps === 1 ? " rep" : " reps"),
+                entry.load != null && entry.load + " " + entry.unit,
+              ].filter(Boolean);
+        el("log-message").textContent =
+          entry.name + " logged · " + details.join(" · ");
+        announce(receiptAudio(entry));
+      } catch {
+        el("voice-status").textContent =
+          "Could not save the entry. Check your log and browser storage.";
+        announce("log-error");
+      }
+    } else if (command.action === "start") {
       if (openingForVoice || el("open").disabled) return;
       if (command.exercise) {
         selector.value = command.exercise;
