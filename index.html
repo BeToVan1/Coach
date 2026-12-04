@@ -115,7 +115,25 @@
             <ul id="meal-list" aria-label="Logged meals"></ul>
           </section>
         </div>
-        <p class="storage-note">Saved in this browser on this device.</p>
+        <details id="cloud-panel" class="card cloud-panel">
+          <summary>Sync across devices</summary>
+          <form id="cloud-connect">
+            <label>Coach access key <input name="key" type="password" autocomplete="off" required maxlength="100" /></label>
+            <button class="primary">Connect and sync</button>
+            <p>This merges this browser’s workout and meal entries with your private online log.</p>
+          </form>
+          <div id="cloud-actions" class="actions" hidden>
+            <button class="outline" id="cloud-refresh">Sync now</button>
+            <button id="cloud-disconnect">Disconnect this browser</button>
+            <p>Downloaded entries stay on this device.</p>
+          </div>
+          <div id="cloud-conflict" hidden>
+            <p id="cloud-local-version"></p><p id="cloud-other-version"></p>
+            <button class="outline" id="cloud-use-local">Keep this device’s version</button>
+            <button class="outline" id="cloud-use-online">Keep online version</button>
+          </div>
+        </details>
+        <p id="cloud-status" class="storage-note" role="status">Saved on this device.</p>
       </section>
       <div class="workspace">
         <section class="media" aria-labelledby="review-title">

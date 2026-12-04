@@ -1,6 +1,6 @@
 import { exercises } from "./exercises.js";
+import { entryPrefix as prefix, setupCloudLog } from "./cloud-log.js";
 
-const prefix = "coach:log:v1:";
 const nutrients = {
   kcal: "Calories",
   protein: "Protein",
@@ -43,6 +43,12 @@ export function setupDailyLog() {
   const message = el("log-message");
   let draft;
   let reviewedId;
+  let scheduleSync = () => {};
+  try {
+    scheduleSync = setupCloudLog(render);
+  } catch {
+    el("cloud-status").textContent = "Browser storage is unavailable.";
+  }
   day.value = dateKey(new Date());
   el("exercise-names").replaceChildren(
     ...Object.values(exercises)
@@ -191,6 +197,7 @@ export function setupDailyLog() {
         : "Meal saved."
       : "Entry deleted.";
     render();
+    scheduleSync();
   }
 
   form.onsubmit = (event) => {
@@ -253,6 +260,7 @@ export function setupDailyLog() {
   });
   return {
     render,
+    scheduleSync,
     saveSpoken(command, reviewed) {
       const isMeal = command.action === "log-meal";
       const entry = newEntry(isMeal ? "meal" : "set");
@@ -281,6 +289,7 @@ export function setupDailyLog() {
         throw new Error("Entry changed");
       day.value = entry.day;
       render();
+      scheduleSync();
       return entry;
     },
     resetSet() {

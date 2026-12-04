@@ -690,6 +690,24 @@ body:not([data-view="feedback"]) #log-reviewed,
   color: var(--muted);
   font-size: 14px;
 }
+.cloud-panel {
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+.cloud-panel form,
+.cloud-panel .actions {
+  margin-top: 12px;
+}
+.cloud-panel input {
+  max-width: 100%;
+  min-height: 40px;
+  padding: 6px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.cloud-panel p {
+  margin-top: 8px;
+}
 .log-datebar,
 .log-heading,
 .log-buttons,

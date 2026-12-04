@@ -19,7 +19,15 @@ To run the saved-recording browser regression, install the test browser once wit
 
 Open **Log** to see a day's sets, reps, calories and macros. Choose **Log set** for an unfilmed exercise, or select **Log this set** in Feedback to carry over its exercise, marked and detected reps, and coaching cue. Confirm the count and optionally enter weight in pounds or kilograms. Saving the same reviewed set again edits its entry.
 
-Use **Log meal** to enter the calories and macros for the portion you ate. You can leave unknown values blank. Browse previous dates or select **Edit** beside a set or meal to correct or delete it. Entries are stored in this browser profile at the app's address. Clearing site data removes the log.
+Use **Log meal** to enter the calories and macros for the portion you ate. You can leave unknown values blank. Browse previous dates or select **Edit** beside a set or meal to correct or delete it.
+
+### Access your log from another device
+
+On the browser that already has your entries, open **Log → Sync across devices**, enter your Coach access key, and select **Connect and sync**. Wait for **Synced**. On your phone or another computer, open [the hosted log](https://bevan-coach.vercel.app/?view=log) and connect with the same key. Anyone with the key can read and change this journal.
+
+Coach saves edits locally first, including voice entries. While connected it syncs after changes, when you return to the app, when connectivity returns, and once a minute while viewing the log. **Sync now** refreshes immediately. An offline edit can sync once that browser is open and online again. If both devices independently change an entry, choose the version to keep in the sync panel. Disconnecting keeps downloaded entries in that browser. Clearing site data removes local copies and any changes that have not synced.
+
+The hosted API stores the journal in a private Vercel Blob store. Only log entries are synced. For a separate deployment, connect a private Blob store to the project and configure the server-side `COACH_LOG_KEY_HASH` as the SHA-256 hex digest of a random 32-byte base64url access key. Set the localhost client’s hosted origin in `src/cloud-log.js` to that deployment.
 
 ## First workout
 

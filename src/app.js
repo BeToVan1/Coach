@@ -101,7 +101,10 @@ function setView(view) {
     view === "feedback" ? activeExercise.name + " replay" : "Camera preview";
   updateHeading();
   if (view === "feedback") el("status").textContent = feedbackStatus;
-  if (view === "log") dailyLog.render();
+  if (view === "log") {
+    dailyLog.render();
+    dailyLog.scheduleSync();
+  }
 }
 
 function openSetup() {
@@ -970,3 +973,4 @@ setupVoice(
   },
   speaker,
 );
+if (new URLSearchParams(location.search).get("view") === "log") el("nav-log").click();
