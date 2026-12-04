@@ -23,11 +23,13 @@ Use **Log meal** to enter the calories and macros for the portion you ate. You c
 
 ### Access your log from another device
 
-On the browser that already has your entries, open **Log → Sync across devices**, enter your Coach access key, and select **Connect and sync**. Wait for **Synced**. On your phone or another computer, open [the hosted log](https://bevan-coach.vercel.app/?view=log) and connect with the same key. Anyone with the key can read and change this journal.
+Open **Log → Sync across devices → Sign in with Google**. The first time, check the Google email shown, then use your original Coach access key to link that account to your existing journal. If this browser already has the key, Coach fills it in. After you link the account, the old key stops granting access. On another device, open [the hosted log](https://bevan-coach.vercel.app/?view=log) and choose the same Google account. Sign out on a shared device to hide its downloaded journal in Coach.
 
 Coach saves edits locally first, including voice entries. While connected it syncs after changes, when you return to the app, when connectivity returns, and once a minute while viewing the log. **Sync now** refreshes immediately. An offline edit can sync once that browser is open and online again. If both devices independently change an entry, choose the version to keep in the sync panel. Disconnecting keeps downloaded entries in that browser. Clearing site data removes local copies and any changes that have not synced.
 
-The hosted API stores the journal in a private Vercel Blob store. Only log entries are synced. For a separate deployment, connect a private Blob store to the project and configure the server-side `COACH_LOG_KEY_HASH` as the SHA-256 hex digest of a random 32-byte base64url access key. Set the localhost client’s hosted origin in `src/cloud-log.js` to that deployment.
+The hosted API stores the journal and account binding in a private Vercel Blob store. Configure a Google OAuth **Web application** client with the hosted origin and the localhost origins used for capture (e.g. `http://127.0.0.1:5173` and `http://localhost:5173`). Set `GOOGLE_CLIENT_ID` in the production environment and redeploy. Coach verifies Google ID tokens on the server and uses a revocable, 30-day HttpOnly session cookie. The stable Google account ID owns the journal.
+
+For a separate deployment, connect a private Blob store, set `COACH_LOG_KEY_HASH` to the SHA-256 hex digest of a random 32-byte base64url claim key and update the local API proxy in `vite.config.js`. Existing key-based sync remains available before the journal is claimed if Google sign-in has not yet been configured.
 
 ## First workout
 

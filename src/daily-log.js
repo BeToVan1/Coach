@@ -28,7 +28,7 @@ function nutritionSum(entries, key) {
 }
 
 function writeEntry(id, original, entry) {
-  const key = prefix + id;
+  const key = prefix() + id;
   if (localStorage.getItem(key) !== original) return false;
   if (entry) localStorage.setItem(key, JSON.stringify(entry));
   else localStorage.removeItem(key);
@@ -58,7 +58,7 @@ export function setupDailyLog() {
 
   function refreshReviewed() {
     el("log-reviewed").textContent =
-      reviewedId && localStorage.getItem(prefix + reviewedId)
+      reviewedId && localStorage.getItem(prefix() + reviewedId)
         ? "Edit logged set"
         : "Log this set";
   }
@@ -101,7 +101,7 @@ export function setupDailyLog() {
   function render() {
     try {
       const entries = Object.keys(localStorage)
-        .filter((key) => key.startsWith(prefix))
+        .filter((key) => key.startsWith(prefix()))
         .map((key) => JSON.parse(localStorage.getItem(key)))
         .filter((entry) => entry?.day === day.value)
         .sort((a, b) => a.created - b.created);
@@ -145,7 +145,7 @@ export function setupDailyLog() {
 
   function editEntry(entry) {
     try {
-      const original = localStorage.getItem(prefix + entry.id);
+      const original = localStorage.getItem(prefix() + entry.id);
       draft = { entry: original ? JSON.parse(original) : entry, original };
     } catch {
       message.textContent = "Coach could not open browser storage.";
@@ -256,7 +256,7 @@ export function setupDailyLog() {
   el("log-prev").onclick = () => shiftDay(-1);
   el("log-next").onclick = () => shiftDay(1);
   window.addEventListener("storage", (event) => {
-    if (event.key === null || event.key.startsWith(prefix)) render();
+    if (event.key === null || event.key.startsWith(prefix())) render();
   });
   return {
     render,
@@ -276,7 +276,7 @@ export function setupDailyLog() {
           if (!reviewed) return null;
           reviewedId ??= entry.id;
           entry.id = reviewedId;
-          original = localStorage.getItem(prefix + reviewedId);
+          original = localStorage.getItem(prefix() + reviewedId);
           // Preserve corrections made in the editor when adding weight by voice.
           Object.assign(entry, original ? JSON.parse(original) : reviewed);
         }

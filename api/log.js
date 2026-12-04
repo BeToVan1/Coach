@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { mayRead } from "../server/account.js";
 import { isDeepStrictEqual } from "node:util";
 import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
 
@@ -81,18 +81,8 @@ export default async function handler(req, res) {
   }
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") return res.status(405).end();
-  const expected = process.env.COACH_LOG_KEY_HASH;
-  if (!/^[a-f\d]{64}$/.test(expected ?? "")) return res.status(503).end();
-  const token = /^Bearer ([\w-]{43})$/.exec(
-    req.headers.authorization ?? "",
-  )?.[1];
-  if (
-    !token ||
-    !timingSafeEqual(
-      Buffer.from(expected, "hex"),
-      createHash("sha256").update(token).digest(),
-    )
-  )
+  // Cookie requests require JSON plus a non-simple header to prevent cross-site writes.
+  if (!req.headers.authorization && req.headers["x-coach-account"] !== "1")
     return res.status(401).end();
   const changes = req.body?.changes;
   if (
@@ -103,6 +93,7 @@ export default async function handler(req, res) {
   )
     return res.status(400).end();
   try {
+    if (!(await mayRead(req))) return res.status(401).end();
     for (let attempt = 0; attempt < 4; attempt++) {
       const latest = await get(file, { access: "private", useCache: false });
       const records = latest ? await new Response(latest.stream).json() : {};

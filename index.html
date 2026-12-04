@@ -117,6 +117,12 @@
         </div>
         <details id="cloud-panel" class="card cloud-panel">
           <summary>Sync across devices</summary>
+          <div id="google-signin" hidden></div>
+          <p id="account-message" role="status"></p>
+          <form id="claim-journal" hidden>
+            <label>Original Coach access key <input name="key" type="password" autocomplete="off" required /></label>
+            <button class="primary">Link this Google account</button>
+          </form>
           <form id="cloud-connect">
             <label>Coach access key <input name="key" type="password" autocomplete="off" required maxlength="100" /></label>
             <button class="primary">Connect and sync</button>
@@ -125,7 +131,7 @@
           <div id="cloud-actions" class="actions" hidden>
             <button class="outline" id="cloud-refresh">Sync now</button>
             <button id="cloud-disconnect">Disconnect this browser</button>
-            <p>Downloaded entries stay on this device.</p>
+            <p id="disconnect-note">Downloaded entries stay on this device.</p>
           </div>
           <div id="cloud-conflict" hidden>
             <p id="cloud-local-version"></p><p id="cloud-other-version"></p>

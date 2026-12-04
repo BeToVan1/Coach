@@ -4,6 +4,78 @@ import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { mergeChanges } from "../api/log.js";
 
+test("Google claim imports the local journal and logout hides the owner's cache", async (t) => {
+  const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
+  t.after(() => server.close());
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const key = "b".repeat(43),
+    email = "athlete@example.org",
+    records = {};
+  let linked = false,
+    signedIn = false;
+  await page.route("https://accounts.google.com/gsi/client", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: `window.google={accounts:{id:{initialize(opts){this.opts=opts},renderButton(el){const b=document.createElement('button');b.textContent='Sign in with Google';b.onclick=()=>this.opts.callback({credential:'verified-test-token'});el.append(b)},disableAutoSelect(){}}}}`,
+    }),
+  );
+  await page.route("**/api/account", (route) => {
+    const req = route.request();
+    if (req.method() === "GET")
+      return route.fulfill({
+        json: { email: signedIn ? email : null, clientId: "test-client" },
+      });
+    const body = req.postDataJSON();
+    if (body.action === "logout") {
+      signedIn = false;
+      return route.fulfill({ status: 204 });
+    }
+    assert.equal(req.headers()["x-coach-account"], "1");
+    assert.equal(body.credential, "verified-test-token");
+    if (!linked && body.key !== key)
+      return route.fulfill({ status: 409, json: { claim: true, email } });
+    signedIn = linked = true;
+    return route.fulfill({ json: { email } });
+  });
+  await page.route("**/api/log", (route) => {
+    assert.ok(signedIn);
+    assert.equal(route.request().headers()["x-coach-account"], "1");
+    return route.fulfill({
+      json: mergeChanges(records, route.request().postDataJSON().changes),
+    });
+  });
+  await page.goto(server.resolvedUrls.local[0] + "?view=log");
+  const meal = {
+    id: "2c22bc9d-17dc-4c23-99ab-d24f15b5c4ff",
+    kind: "meal",
+    created: 1,
+    day: await page.locator("#log-day").inputValue(),
+    name: "Breakfast",
+    kcal: 300,
+  };
+  await page.evaluate(
+    (e) => localStorage.setItem("coach:log:v1:" + e.id, JSON.stringify(e)),
+    meal,
+  );
+  await page.locator("#cloud-panel summary").click();
+  await page.getByRole("button", { name: "Sign in with Google" }).click();
+  await page.getByLabel("Original Coach access key").fill(key);
+  await page.getByRole("button", { name: "Link this Google account" }).click();
+  await page.getByText(/^Synced ·/).waitFor();
+  assert.deepEqual(records[meal.id].entry, meal);
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.waitForFunction(() => !localStorage.getItem("coach:cloud:google"));
+  assert.doesNotMatch(
+    await page.locator("#meal-list").innerText(),
+    /Breakfast/,
+  );
+  await page.getByRole("button", { name: "Sign in with Google" }).click();
+  await page.getByText(/^Synced ·/).waitFor();
+  assert.match(await page.locator("#meal-list").innerText(), /Breakfast/);
+});
+
 test("two browser profiles import, refresh, resolve offline edits and sync deletion", async (t) => {
   const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
   t.after(() => server.close());
@@ -23,6 +95,9 @@ test("two browser profiles import, refresh, resolve offline edits and sync delet
   async function device() {
     const context = await browser.newContext();
     const p = await context.newPage();
+    await p.route("**/api/account", (route) =>
+      route.fulfill({ json: { clientId: null, email: null } }),
+    );
     await p.route("**/api/log", (route) => {
       const req = route.request();
       const headers = {
@@ -43,7 +118,7 @@ test("two browser profiles import, refresh, resolve offline edits and sync delet
     return p;
   }
   async function connect(p) {
-    await p.getByLabel("Coach access key").fill(key);
+    await p.getByLabel("Coach access key", {exact:true}).fill(key);
     await p.getByRole("button", { name: "Connect and sync" }).click();
     await p.getByText(/^Synced ·/).waitFor();
   }

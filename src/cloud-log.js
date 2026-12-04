@@ -1,20 +1,23 @@
-export const entryPrefix = "coach:log:v1:";
+import { setupGoogleAccount } from "./google-account.js";
+const localPrefix = "coach:log:v1:";
+const ownerPrefix = "coach:owner-log:v1:";
+const accountSlot = "coach:cloud:google";
+export const entryPrefix = () =>
+  localStorage.getItem(accountSlot) ? ownerPrefix : localPrefix;
 const keySlot = "coach:cloud:key";
 const baseSlot = "coach:cloud:baseline:v1";
-const hosted = "https://bevan-coach.vercel.app";
-const api =
-  (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
-    ? hosted
-    : location.origin) + "/api/log";
+const connection = () =>
+  localStorage.getItem(accountSlot) ? "session" : localStorage.getItem(keySlot);
 const el = (id) => document.getElementById(id);
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 function localEntries() {
+  const prefix = entryPrefix();
   return Object.fromEntries(
     Object.keys(localStorage)
-      .filter((k) => k.startsWith(entryPrefix))
+      .filter((k) => k.startsWith(prefix))
       .map((k) => [
-        k.slice(entryPrefix.length),
+        k.slice(prefix.length),
         JSON.parse(localStorage.getItem(k)),
       ]),
   );
@@ -29,15 +32,54 @@ export function setupCloudLog(render) {
     queued = false,
     conflictIds = [],
     lastRemote = {};
+  let configured = false;
+  function expireSession() {
+    if (!localStorage.getItem(accountSlot)) return;
+    localStorage.removeItem(accountSlot);
+    conflictIds = [];
+    controls();
+    render();
+  }
+  const account = setupGoogleAccount({
+    legacyKey: () => localStorage.getItem(keySlot),
+    onConfig(value) {
+      configured = value;
+      controls();
+    },
+    onExpired: expireSession,
+    onLogin(email) {
+      // Move the local-only journal only after the server has authenticated the owner.
+      for (const key of Object.keys(localStorage).filter((k) =>
+        k.startsWith(localPrefix),
+      )) {
+        const target = ownerPrefix + key.slice(localPrefix.length);
+        if (localStorage.getItem(target) === null)
+          localStorage.setItem(target, localStorage.getItem(key));
+        localStorage.removeItem(key);
+      }
+      localStorage.setItem(accountSlot, email);
+      localStorage.removeItem(keySlot);
+      controls();
+      render();
+      schedule();
+    },
+  });
   function controls() {
-    const connected = Boolean(localStorage.getItem(keySlot));
-    form.hidden = connected;
+    const connected = Boolean(connection());
+    const signedIn = Boolean(localStorage.getItem(accountSlot));
+    form.hidden = configured || connected;
+    el("cloud-disconnect").textContent = signedIn
+      ? "Sign out"
+      : "Disconnect this browser";
+    el("disconnect-note").textContent = signedIn
+      ? "Signing out hides this account’s downloaded entries."
+      : "Downloaded entries stay on this device.";
     el("cloud-actions").hidden = !connected;
     conflict.hidden = !connected || !conflictIds.length;
     if (!connected) status.textContent = "Saved on this device.";
   }
   function schedule() {
-    if (!localStorage.getItem(keySlot)) return;
+    if (!connection()) return;
     if (busy) {
       queued = true;
       return;
@@ -46,20 +88,32 @@ export function setupCloudLog(render) {
     timer = setTimeout(() => sync(), 250);
   }
   async function exchange(token, changes) {
-    const res = await fetch(api, {
+    const res = await fetch("/api/log", {
       method: "POST",
-      credentials: "omit",
+      credentials: token === "session" ? "same-origin" : "omit",
       cache: "no-store",
       redirect: "error",
       headers: {
         "Content-Type": "application/json",
-        Authorization: "Bearer " + token,
+        ...(token === "session"
+          ? { "X-Coach-Account": "1" }
+          : { Authorization: "Bearer " + token }),
       },
       body: JSON.stringify({ changes }),
       signal: AbortSignal.timeout(20000),
     });
-    if (res.status === 401)
-      throw new Error("Access key was rejected. Enter your Coach key again.");
+    if (res.status === 401) {
+      if (token === "session") expireSession();
+      if (configured || token === "session") {
+        localStorage.removeItem(keySlot);
+        controls();
+        account.refresh();
+        throw new Error(
+          "Sign in with the Google account linked to this journal.",
+        );
+      }
+      throw new Error("Access key was rejected. Reconnect your journal.");
+    }
     if (!res.ok)
       throw new Error(
         res.status === 400
@@ -73,13 +127,13 @@ export function setupCloudLog(render) {
       queued = true;
       return;
     }
-    const token = newKey || localStorage.getItem(keySlot);
+    const token = newKey || connection();
     if (!token) return controls();
     busy = true;
     form.querySelector("button").disabled = true;
     status.textContent = "Syncing…";
     async function reconcile() {
-      const previousKey = localStorage.getItem(keySlot);
+      const previousKey = connection();
       if (!newKey && token !== previousKey) return;
       const before = localEntries();
       const base = JSON.parse(localStorage.getItem(baseSlot) || "{}");
@@ -98,7 +152,7 @@ export function setupCloudLog(render) {
         records = result.records;
         conflicts.push(...result.conflicts);
       }
-      if (previousKey !== localStorage.getItem(keySlot)) return;
+      if (previousKey !== connection()) return;
       // A local set or meal may have been edited while the network request ran.
       const current = localEntries();
       for (const [id, record] of Object.entries(records)) {
@@ -106,8 +160,8 @@ export function setupCloudLog(render) {
         if (same(current[id], before[id])) {
           const raw = record.entry && JSON.stringify(record.entry);
           if (raw && !same(current[id], record.entry))
-            localStorage.setItem(entryPrefix + id, raw);
-          if (!raw && current[id]) localStorage.removeItem(entryPrefix + id);
+            localStorage.setItem(entryPrefix() + id, raw);
+          if (!raw && current[id]) localStorage.removeItem(entryPrefix() + id);
         } else queued = true;
         base[id] = record;
       }
@@ -183,8 +237,8 @@ export function setupCloudLog(render) {
     base[id] = record;
     if (useRemote) {
       if (record.entry)
-        localStorage.setItem(entryPrefix + id, JSON.stringify(record.entry));
-      else localStorage.removeItem(entryPrefix + id);
+        localStorage.setItem(entryPrefix() + id, JSON.stringify(record.entry));
+      else localStorage.removeItem(entryPrefix() + id);
     }
     localStorage.setItem(baseSlot, JSON.stringify(base));
     conflict.hidden = true;
@@ -196,7 +250,17 @@ export function setupCloudLog(render) {
     sync(form.elements.key.value.trim());
   };
   el("cloud-refresh").onclick = () => sync();
-  el("cloud-disconnect").onclick = () => {
+  el("cloud-disconnect").onclick = async () => {
+    if (localStorage.getItem(accountSlot)) {
+      try {
+        await account.logout();
+        expireSession();
+        await account.refresh();
+      } catch {
+        status.textContent = "Could not sign out. Reconnect and try again.";
+        return;
+      }
+    }
     localStorage.removeItem(keySlot);
     clearTimeout(timer);
     conflictIds = [];
@@ -207,11 +271,12 @@ export function setupCloudLog(render) {
   window.addEventListener("online", schedule);
   window.addEventListener("focus", schedule);
   window.addEventListener("storage", ({ key }) => {
-    if (key === null || key === keySlot) {
+    if (key === null || key === keySlot || key === accountSlot) {
       controls();
+      render();
       schedule();
     }
-    if (key?.startsWith(entryPrefix)) schedule();
+    if (key?.startsWith(entryPrefix())) schedule();
   });
   setInterval(() => {
     if (!document.hidden && document.body.dataset.view === "log") schedule();
