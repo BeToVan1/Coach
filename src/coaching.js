@@ -344,7 +344,7 @@ export function coachSet(exercise, frames, markers) {
         assessment:
           "Likely missed clean. Your hands dropped before you stood up.",
         headline:
-          "Try a lighter single. Keep your elbows forward as you stand.",
+          "Let's go a little lighter on the next one. Keep those elbows forward as you stand up.",
         observation: `Your hands reached shoulder height at ${miss.catchTime.toFixed(2)} s and dropped at ${miss.release.toFixed(2)} s while your knees were still bent.`,
         cue: "The load may be too heavy for a repeatable power clean today. On a lighter single, meet the bar on your shoulders with elbows forward, then push through the floor to stand. Add weight once you can repeat that finish. A single camera view cannot separate load from timing or balance.",
         time: miss.catchTime,

@@ -193,7 +193,8 @@ test("a visible rack release before standing earns a load cue, while a cut-off o
     );
   const missed = review(poses);
   assert.match(missed.assessment, /Likely missed clean/);
-  assert.match(missed.headline, /lighter single/);
+  assert.match(missed.headline, /lighter on the next one/);
+  assert.equal(cueClip(missed.headline), "missed-clean");
   assert.deepEqual(
     missed.evidence.map((f) => f.time),
     [3 / 16, 6 / 16],
