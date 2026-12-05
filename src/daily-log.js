@@ -1,4 +1,6 @@
 import { exercises } from "./exercises.js";
+import { setupMealPhoto } from "./meal-photo.js";
+import { trainingPlan } from "./training-plan.js";
 import { entryPrefix as prefix, setupCloudLog } from "./cloud-log.js";
 
 const nutrients = {
@@ -42,6 +44,16 @@ export function setupDailyLog() {
   const fields = form.elements;
   const message = el("log-message");
   let draft;
+  const planExercise = el("plan-exercise");
+  planExercise.onchange = render;
+  const resetPhoto = setupMealPhoto((values) => {
+    fields.meal.value = values.name.slice(0, 120);
+    for (const key of Object.keys(nutrients)) fields[key].value = values[key];
+    draft.estimate = values.estimate;
+    el("entry-error").textContent = "";
+    fields.meal.focus();
+  });
+  dialog.addEventListener("close", resetPhoto);
   let reviewedId;
   let scheduleSync = () => {};
   try {
@@ -89,6 +101,7 @@ export function setupDailyLog() {
                     : " g " + nutrients[key].toLowerCase()),
               );
       details.append(node("p", summary.join(" · ")));
+      if (entry.estimate) details.append(node("p", "Estimated portion · " + entry.estimate.grams + " g"));
       if (entry.cue) details.append(node("p", entry.cue));
       const edit = node("button", "Edit");
       edit.setAttribute("aria-label", "Edit " + entry.name);
@@ -100,9 +113,16 @@ export function setupDailyLog() {
 
   function render() {
     try {
-      const entries = Object.keys(localStorage)
+      const history = Object.keys(localStorage)
         .filter((key) => key.startsWith(prefix()))
-        .map((key) => JSON.parse(localStorage.getItem(key)))
+        .map((key) => JSON.parse(localStorage.getItem(key)));
+      const plan = trainingPlan(history, day.value, planExercise.value);
+      planExercise.replaceChildren(...Array.from(plan.names, ([key, name]) => new Option(name, key)));
+      if (plan.key) planExercise.value = plan.key;
+      el("plan-exercise-label").hidden = !plan.key;
+      el("plan-evidence").textContent = plan.evidence || "";
+      el("plan-advice").textContent = plan.advice;
+      const entries = history
         .filter((entry) => entry?.day === day.value)
         .sort((a, b) => a.created - b.created);
       const sets = entries.filter((entry) => entry.kind === "set");
@@ -152,6 +172,8 @@ export function setupDailyLog() {
       return;
     }
     entry = draft.entry;
+    draft.estimate = entry.estimate;
+    resetPhoto();
     const isSet = entry.kind === "set";
     form.reset();
     el("entry-error").textContent = "";
@@ -218,6 +240,7 @@ export function setupDailyLog() {
       entry.load = fields.load.value === "" ? null : fields.load.valueAsNumber;
       entry.unit = fields.unit.value;
     } else {
+      if (draft.estimate) entry.estimate = draft.estimate;
       for (const key of Object.keys(nutrients))
         entry[key] =
           fields[key].value === "" ? null : fields[key].valueAsNumber;

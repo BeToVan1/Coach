@@ -2,6 +2,7 @@ node_modules/
 dist/
 public/wasm/
 public/pose.task
+public/food.tflite
 *.log
 public/codec/
 public/voice-en-0.15.tar.gz

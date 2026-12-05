@@ -821,6 +821,17 @@ body:not([data-view="feedback"]) #log-reviewed,
 .nutrients {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.training-plan, #food-estimator {
+  border-top: 1px solid var(--rule);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.training-plan h3, .training-plan p { margin: 8px 0; }
+#plan-evidence, #food-portion, #food-status { font-size: 14px; color: var(--muted); }
+#plan-exercise, #food-estimator input, #food-estimator select { max-width: 100%; }
+#food-estimator > * + * { margin-top: 10px; }
+#food-preview, #food-live { width: 100%; height: 145px; object-fit: contain; }
+#food-choices { display: flex; flex-wrap: wrap; gap: 6px; }
 .log-buttons {
   justify-content: flex-end;
 }

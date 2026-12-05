@@ -101,6 +101,12 @@
             </div>
             <p class="log-total" id="workout-total"></p>
             <ul id="workout-list" aria-label="Logged sets"></ul>
+            <section class="training-plan" aria-labelledby="plan-title">
+              <h3 id="plan-title">Next session</h3>
+              <label id="plan-exercise-label" hidden>Exercise <select id="plan-exercise"></select></label>
+              <p id="plan-evidence"></p>
+              <p id="plan-advice" aria-live="polite"></p>
+            </section>
           </section>
           <section class="card log-card">
             <div class="log-heading">
@@ -277,6 +283,22 @@
             <p id="logged-cue" hidden></p>
           </fieldset>
           <fieldset id="meal-fields" disabled hidden>
+            <details id="food-estimator">
+              <summary>Estimate from a photo</summary>
+              <p>Choose a close-up of one dish. Your photo stays on this device.</p>
+              <label>Food photo <input id="food-file" type="file" accept="image/*" /></label>
+              <button type="button" class="outline" id="food-camera">Open food camera</button>
+              <video id="food-live" autoplay playsinline muted hidden aria-label="Food camera preview"></video>
+              <button type="button" id="food-snap" hidden>Take photo</button>
+              <img id="food-preview" alt="Selected food" hidden />
+              <p role="status" id="food-status"></p>
+              <div id="food-choices"></div>
+              <label>Search USDA foods <input id="food-query" type="search" placeholder="e.g. Chicken burrito" /></label>
+              <label>Reference food <select id="food-match"></select></label>
+              <label>Edible portion (g) <input id="food-grams" inputmode="decimal" /></label>
+              <p id="food-portion"></p>
+              <button type="button" id="apply-food" class="outline" disabled>Use estimate</button>
+            </details>
             <label
               >Meal or food<input
                 name="meal"

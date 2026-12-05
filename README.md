@@ -21,6 +21,10 @@ Open **Log** to see a day's sets, reps, calories and macros. Choose **Log set** 
 
 Use **Log meal** to enter the calories and macros for the portion you ate. You can leave unknown values blank. Browse previous dates or select **Edit** beside a set or meal to correct or delete it.
 
+**Log meal → Estimate from a photo** suggests dish names from a close-up using the [Google AIY food classifier](https://www.kaggle.com/models/google/aiy/tfLite/vision-classifier-food-v1/1). Select the closest preparation and check the edible weight. Coach starts with a reference serving and scales calories, protein, carbs and fat to your grams. Choose **Use estimate**, adjust the draft if needed, then **Save**. Recipes and cooking oil can change the estimate. For a plate with separate foods, log each portion separately. Photos are processed in the browser and discarded when the editor closes. The food catalog contains the 5,431 records with energy and all three macros in the [USDA FNDDS October 2024 download](https://fdc.nal.usda.gov/download-datasets/). Each row stores the USDA description, FDC ID, kcal, protein, carbs and fat per 100 g, followed by a reference portion and its gram weight.
+
+**Log → Workout → Next session** uses your latest logged set for the selected exercise through the date you are viewing. For strength work it compares a preceding session at the same recorded resistance. Suggestions for power cleans and running jumps prioritize the saved technique cue. Recommendations update when entries are edited, deleted or synced.
+
 ### Access your log from another device
 
 Open **Log → Sync across devices → Sign in with Google**. The first time, check the Google email shown, then use your original Coach access key to link that account to your existing journal. If this browser already has the key, Coach fills it in. After you link the account, the old key stops granting access. On another device, open [the hosted log](https://bevan-coach.vercel.app/?view=log) and choose the same Google account. Sign out on a shared device to hide its downloaded journal in Coach.
@@ -82,6 +86,6 @@ For new webcam sets, Coach captures timestamped images alongside the video and a
 
 If the browser cannot decode or seek a saved WebM, Coach uses local FFmpeg to read images directly from the file for analysis and sampled replay. For other formats it tries a silent WebM conversion first and can also use image replay if playback fails. Save Clip downloads the original file, including when conversion fails.
 
-The first milestone covers recording and replay. Voice food logging and target-hardware benchmarks are future milestones.
+Target-hardware benchmarks are pending.
 
 Pose inference uses [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker).

@@ -39,9 +39,13 @@ function validChange(change) {
       (e.cue == null || (typeof e.cue === "string" && e.cue.length <= 2000))
     );
   const macros = ["kcal", "protein", "carbs", "fat"];
+  const estimate = e.estimate;
   return (
     e.kind === "meal" &&
-    Object.keys(e).every((k) => [...common, ...macros].includes(k)) &&
+    Object.keys(e).every((k) => [...common, ...macros, "estimate"].includes(k)) &&
+    (estimate == null || (Number.isSafeInteger(estimate.fdcId) && estimate.fdcId > 0 &&
+      Number.isFinite(estimate.grams) && estimate.grams > 0 && estimate.grams <= 10000 &&
+      Object.keys(estimate).every(k => ["fdcId", "grams"].includes(k)))) &&
     macros.some((k) => finite(e[k])) &&
     macros.every((k) => e[k] == null || finite(e[k]))
   );
