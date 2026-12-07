@@ -130,7 +130,7 @@ function annotatedStill(source, points, angle, joint, markWrist, hip) {
   return canvas;
 }
 
-function jumpStill(source, guide, phase) {
+function guideStill(source, guide, phase) {
   const w = source.videoWidth || source.naturalWidth,
     h = source.videoHeight || source.naturalHeight;
   const scale = Math.min(1, 900 / Math.max(w, h));
@@ -182,6 +182,7 @@ export function updateEvidenceLabels(list, markers) {
 
 export async function showEvidence({
   moments,
+  cueMoment,
   samples,
   markers,
   joint,
@@ -211,7 +212,7 @@ export async function showEvidence({
       : (sample?.kneeAngle ?? sample?.limb?.angle);
     const detail = document.createElement("span");
     detail.textContent = [
-      Number.isFinite(angle)
+      !moment.guide && Number.isFinite(angle)
         ? `Estimated ${frameJoint} angle ${Math.round(angle)}°`
         : "",
       moment.detail,
@@ -243,7 +244,7 @@ export async function showEvidence({
       const source = await getSource(moment.time);
       if (signal.aborted) return;
       const still = moment.guide
-        ? jumpStill(source, moment.guide, moment.phase)
+        ? guideStill(source, moment.guide, moment.phase)
         : annotatedStill(
             source,
             points,
@@ -253,6 +254,21 @@ export async function showEvidence({
             sample?.limb?.points?.[3],
           );
       if (still) item.prepend(still);
+      if (moment === cueMoment) {
+        const preview = document.getElementById("cue-frame");
+        const image = document.createElement("canvas");
+        const width = still?.width || source.videoWidth || source.naturalWidth;
+        const height = still?.height || source.videoHeight || source.naturalHeight;
+        const scale = Math.min(1, 320 / Math.max(width, height));
+        image.width = Math.max(1, Math.round(width * scale));
+        image.height = Math.max(1, Math.round(height * scale));
+        image.getContext("2d").drawImage(still ?? source, 0, 0, image.width, image.height);
+        const label = moment.phase + " · " + moment.time.toFixed(2) + " s";
+        preview.replaceChildren(image, label);
+        preview.setAttribute("aria-label", "Pause replay at " + label);
+        preview.onclick = () => jump(moment);
+        preview.hidden = false;
+      }
     } catch {
       // The timestamp link remains usable if the browser cannot extract a still.
     }

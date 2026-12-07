@@ -50,6 +50,8 @@ function cleanFeedback(reps) {
           observation: `On rep ${number}, your knees continued to bend after the catch. The camera measured about ${extraBend}° more bend before you stood up.`,
           cue: "Bring your elbows through as the bar meets your shoulders, let your legs take the weight, then push the floor away. On replay, look for one smooth change of direction from receiving the bar to standing.",
           time: rep.catchTime,
+          frameTime: settled.time,
+          framePhase: "After the catch",
           moment: "Watch the catch",
         };
       }
@@ -92,8 +94,9 @@ function cleanFeedback(reps) {
     },
     observation: `On rep ${number}, I saw you receive the clean with bent knees and stand up with your hands still at shoulder height. The catch-to-stand took about ${(rep.end - rep.catchTime).toFixed(1)} s.`,
     cue: "Use that brief hold to check your balance at the top. Look for the same steady finish on your next rep.",
-    time: rep.catchTime,
-    moment: "Watch the catch",
+    time: rep.end,
+    framePhase: "Standing finish",
+    moment: "Watch the finish",
   };
 }
 
@@ -180,12 +183,15 @@ function frontRackMoment(item) {
 
 function standingFrame(item) {
   const duration = (item.rep.end - item.rep.catchTime).toFixed(2);
-  return moment(
+  const finish = moment(
     item,
     "Standing finish",
     item.rep.end,
     `Recovered in ${duration} s with hands at shoulder height. This is a completed finish. Compare speed across reps at a similar load and receiving depth.`,
   );
+  const points = item.frames.find(frame => frame.time === item.rep.end)?.limb?.points;
+  if (points?.length === 6) finish.guide = [points[2], points[0]];
+  return finish;
 }
 
 function recoveryFrames(item) {
@@ -403,6 +409,8 @@ export function coachSet(exercise, frames, markers) {
       feedback.observation = `Rep ${markers.indexOf(focus.rep) + 1} · ${focus.takeaway}`;
       feedback.cue = focus.cue;
       feedback.time = focus.time;
+      feedback.frameTime = focus.time;
+      feedback.framePhase = focus.phase;
       feedback.moment = "Watch the catch";
     }
     feedback.frontRack = focus

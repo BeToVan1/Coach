@@ -44,7 +44,7 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
   await page.getByRole("button", { name: "Open camera" }).click();
   await page.getByRole("button", { name: "Start set" }).click();
   const started = await page
-    .locator("video")
+    .locator("#video")
     .evaluate((video) => video.currentTime);
   await page.waitForFunction(
     (start) => document.querySelector("video").currentTime >= start + 1.5,
@@ -206,6 +206,7 @@ test("mixed exercise sets support native replay, decoder fallback and voice cont
     /wrist, knee and foot/,
   );
   assert.ok(await page.locator("#watch-cue").isHidden());
+  assert.ok(await page.locator("#cue-frame").isHidden());
   assert.match(await page.locator("#summary").textContent(), /0 complete reps/);
   await quiet();
   assert.equal(spokenRequests.at(-1), "/coach-voice/clean-view.mp3");

@@ -172,6 +172,10 @@ function reset() {
   el("coaching").hidden = true;
   el("evidence").hidden = true;
   el("evidence-frames").replaceChildren();
+  const preview = el("cue-frame");
+  preview.hidden = true;
+  preview.onclick = null;
+  preview.replaceChildren();
   el("watch-cue").onclick = null;
   el("tracking").open = false;
   el("coaching-details").open = false;
@@ -602,6 +606,10 @@ async function finishAnalysis(frames, getSource) {
   const feedback = showCoaching();
   await showEvidence({
     moments: feedback.evidence,
+    cueMoment: feedback.evidence?.find(
+      m => m.time === (feedback.frameTime ?? feedback.time) &&
+        (!feedback.framePhase || m.phase === feedback.framePhase),
+    ),
     samples,
     markers,
     joint: activeExercise.joint ?? "knee",

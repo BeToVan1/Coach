@@ -112,7 +112,10 @@ test("receiving depth is assessed from position and recovery is interpreted rela
     /Hip above knee/,
   );
   frames[1].kneeAngle = frames[2].kneeAngle = 155;
-  assert.equal(coachSet(clean, frames, [rep]).voiceClip, "stand-tall");
+  const completed = coachSet(clean, frames, [rep]);
+  assert.equal(completed.voiceClip, "stand-tall");
+  assert.equal(completed.time, rep.end);
+  assert.ok(completed.evidence.some(m => m.phase === "Standing finish" && m.time === completed.time));
   assert.match(
     coachSet(clean, frames, [rep]).assessment,
     /hands still at shoulder height/,

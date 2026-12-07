@@ -387,6 +387,25 @@ body:is([data-view="setup"], [data-view="record"]) .workspace {
   margin-top: auto;
   padding-top: 12px;
 }
+#cue-frame {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 6px 12px 6px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  color: var(--blue);
+  background: white;
+}
+#cue-frame canvas {
+  width: 88px;
+  height: 96px;
+  object-fit: contain;
+  border-radius: 5px;
+  background: #1c2534;
+}
 .metric {
   border-radius: 16px;
   background: #dceafa;
