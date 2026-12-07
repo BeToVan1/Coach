@@ -488,7 +488,7 @@ async function review(blob, name, exerciseId, capture) {
 function showCoaching() {
   const feedback = coachSet(activeExercise, samples, markers);
   const firstResult = el("coaching").hidden;
-  currentCue = cueClip(feedback.headline);
+  currentCue = feedback.voiceClip ?? cueClip(feedback.headline);
   el("hear-cue").hidden = !currentCue;
   el("assessment").textContent = feedback.assessment ?? "";
   el("assessment").hidden = !feedback.assessment;

@@ -103,15 +103,16 @@ test("receiving depth is assessed from position and recovery is interpreted rela
     aboveParallel: true,
   }));
   assert.match(
-    coachSet(clean, frames, [rep]).assessment,
-    /hip was above your knee/,
+    coachSet(clean, frames, [rep]).evidence[1].detail,
+    /Hip above knee/,
   );
   frames[1].aboveParallel = false;
   assert.doesNotMatch(
-    coachSet(clean, frames, [rep]).assessment,
-    /hip was above your knee/,
+    coachSet(clean, frames, [rep]).evidence[1].detail,
+    /Hip above knee/,
   );
   frames[1].kneeAngle = frames[2].kneeAngle = 155;
+  assert.equal(coachSet(clean, frames, [rep]).voiceClip, "stand-tall");
   assert.match(
     coachSet(clean, frames, [rep]).assessment,
     /hands still at shoulder height/,
@@ -168,6 +169,14 @@ test("front-rack advice uses a sustained same-side view and distinguishes elbow 
   const highRack = assess().evidence.find((m) => m.joint === "elbow");
   assert.match(highRack.takeaway, /right elbow is up/);
   assert.match(highRack.cue, /rise with your shoulder/);
+  // A later sustained low rack in the receiving window takes priority over
+  // an initially level elbow. A single low frame cannot trigger the cue.
+  frames[5].arm.elbowBelowShoulder = 0.4;
+  assert.equal(assess().voiceClip, "stand-tall");
+  frames[6].arm.elbowBelowShoulder = frames[7].arm.elbowBelowShoulder = 0.4;
+  assert.equal(assess().voiceClip, "meet-the-bar");
+  assert.match(assess().assessment, /right elbow stayed low/);
+  assert.equal(assess().time, frames[6].time);
   frames.forEach((f, i) => {
     f.arm.side = i % 2 ? "left" : "right";
   });

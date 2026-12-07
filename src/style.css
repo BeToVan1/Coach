@@ -357,8 +357,7 @@ body:is([data-view="setup"], [data-view="record"]) .workspace {
   padding: 12px;
   margin: 8px 0 16px;
 }
-.setup-panel .actions,
-.cue-card .primary {
+.setup-panel .actions {
   margin-top: 20px;
 }
 .primary,
@@ -377,8 +376,16 @@ body:is([data-view="setup"], [data-view="record"]) .workspace {
 }
 #coaching {
   display: grid;
-  align-content: start;
+  grid-template-rows: auto 1fr;
   gap: 15px;
+}
+.cue-card {
+  display: flex;
+  flex-direction: column;
+}
+.cue-card .actions {
+  margin-top: auto;
+  padding-top: 12px;
 }
 .metric {
   border-radius: 16px;

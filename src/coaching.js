@@ -23,10 +23,9 @@ function cleanFeedback(reps) {
         const extraBend = Math.round(catchAngle - settled.kneeAngle);
         const highReceive = settled.aboveParallel === true;
         return {
-          headline: "Keep your elbows forward as you stand.",
-          assessment: highReceive
-            ? `Your hip was above your knee in the marked frame on rep ${number}.`
-            : `Your knees bent further after the catch on rep ${number}.`,
+          voiceClip: "elbows-forward",
+          headline: "Let your legs take the weight, then push the floor away to stand up.",
+          assessment: `On rep ${number}, you sank a little deeper after the catch.`,
           evidence: [
             moment(
               item,
@@ -68,7 +67,8 @@ function cleanFeedback(reps) {
     );
   if (slower)
     return {
-      headline: "Keep your elbows up through the stand.",
+      voiceClip: "elbows-up",
+      headline: "Next time, drive through the floor as soon as you settle into the catch.",
       assessment: `Rep ${slower.number} took longer to stand than rep ${first.number}.`,
       evidence: [first, slower].flatMap(recoveryFrames),
       metric: {
@@ -82,15 +82,16 @@ function cleanFeedback(reps) {
     };
   const { rep, number } = first;
   return {
-    headline: "Stand tall with your elbows forward.",
-    assessment: "You stood up with your hands still at shoulder height.",
+    voiceClip: "stand-tall",
+    headline: "On the next one, hold the bar on your shoulders for a beat before you lower it.",
+    assessment: `You finished rep ${number} with your hands still at shoulder height.`,
     evidence: recoveryFrames(first),
     metric: {
       label: "Catch to stand",
       value: `${(rep.end - rep.catchTime).toFixed(1)} s`,
     },
     observation: `On rep ${number}, I saw you receive the clean with bent knees and stand up with your hands still at shoulder height. The catch-to-stand took about ${(rep.end - rep.catchTime).toFixed(1)} s.`,
-    cue: "Let the bar settle on your shoulders and keep your elbows forward as you stand. Watch the next rep for a continuous rise with the rack held through the finish.",
+    cue: "Use that brief hold to check your balance at the top. Look for the same steady finish on your next rep.",
     time: rep.catchTime,
     moment: "Watch the catch",
   };
@@ -103,6 +104,7 @@ function frontRackMoment(item) {
   const start = rep.catchTime + 0.1;
   const stop = Math.min(rep.end, rep.catchTime + 0.5);
   const window = [];
+  let firstView;
   for (const frame of frames) {
     if (frame.time < start) continue;
     if (frame.time > stop) break;
@@ -118,6 +120,7 @@ function frontRackMoment(item) {
       window.length = 0;
     window.push(frame);
     if (window.length < 3) continue;
+    if (window.length > 3) window.shift();
     const middle = window[1];
     const lowElbow = window.every((f) => f.arm.elbowBelowShoulder > 0.25);
     const lowWrist = window.every((f) => f.arm.wristBelowShoulder > 0.15);
@@ -152,7 +155,7 @@ function frontRackMoment(item) {
       cue =
         "If the elbow comes up as the bar settles, repeat that timing. If it stays down as you stand, aim to bring your elbows forward as the bar meets your shoulders.";
     }
-    return {
+    const view = {
       ...moment(
         item,
         "Front rack",
@@ -163,12 +166,16 @@ function frontRackMoment(item) {
       takeaway,
       cue,
       correction: lowElbow
-        ? "Bring your elbows forward as the bar meets your shoulders."
+        ? "Next rep, bring your elbow through as the bar meets your shoulders."
         : lowWrist
-          ? "Receive the bar on the fronts of your shoulders."
+          ? "Next rep, let the bar land on the fronts of your shoulders before you stand."
           : undefined,
+      voiceClip: lowElbow ? "meet-the-bar" : lowWrist ? "front-rack" : undefined,
     };
+    if (view.correction) return view;
+    firstView ??= view;
   }
+  return firstView;
 }
 
 function standingFrame(item) {
@@ -391,7 +398,10 @@ export function coachSet(exercise, frames, markers) {
     const focus = racks.find((m) => m.correction) ?? racks[0];
     if (focus?.correction) {
       feedback.headline = focus.correction;
+      feedback.voiceClip = focus.voiceClip;
       feedback.assessment = focus.takeaway;
+      feedback.observation = `Rep ${markers.indexOf(focus.rep) + 1} · ${focus.takeaway}`;
+      feedback.cue = focus.cue;
       feedback.time = focus.time;
       feedback.moment = "Watch the catch";
     }
