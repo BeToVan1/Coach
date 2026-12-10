@@ -5,17 +5,57 @@ function moment(item, phase, time, detail) {
   return { rep: item.rep, phase, time, detail };
 }
 
+function earlyPullFeedback(item, samples) {
+  const { rep, number } = item;
+  let previous, extended;
+  for (const frame of samples) {
+    if (frame.time < rep.start) continue;
+    if (frame.time >= rep.catchTime) break;
+    // Stop at turnover: elbow bend is expected once the bar is higher.
+    if (frame.belowMidThigh === false) break;
+    if (!frame.arm || !frame.belowMidThigh || !(frame.low || frame.pull)) {
+      previous = extended = undefined;
+      continue;
+    }
+    if (previous && (previous.arm.side !== frame.arm.side || frame.time - previous.time > 0.1)) {
+      extended = previous = undefined;
+    }
+    if (previous) {
+      if (previous.arm.angle >= 160 && frame.arm.angle >= 160) extended = frame;
+      if (extended && previous.pull && frame.pull && frame.wristY < extended.wristY &&
+          extended.arm.angle - Math.max(previous.arm.angle, frame.arm.angle) >= 20) {
+        const start = Math.round(extended.arm.angle), end = Math.round(frame.arm.angle);
+        const observation = `Rep ${number}: your ${frame.arm.side} elbow bent from about ${start}° to ${end}° while your hands were still below mid-thigh.`;
+        const headline = "Next rep, keep your arms long and push through the floor.";
+        return {
+          assessment: observation, observation, headline, voiceClip: "clean-early-arm",
+          cue: "Let your legs move the bar past your knees. Save the elbow turnover for when you pull under.",
+          metric: { label: "Elbow angle during the pull", value: `${start}° → ${end}°` },
+          time: frame.time, moment: "Watch the pull", framePhase: "Early arm bend",
+          evidence: [
+            { ...moment(item, "Arms long", extended.time, "Compare the upper arm and forearm here with the next frame."), joint: "elbow" },
+            { ...moment(item, "Early arm bend", frame.time, "Your elbow has closed while the hand is still below mid-thigh."), joint: "elbow" },
+          ],
+        };
+      }
+    }
+    previous = frame;
+  }
+}
+
 function cleanFeedback(reps) {
   // A single noisy knee estimate can look like an extra dip. Look for two
   // neighboring rack measurements showing the change before cueing it.
   for (const item of reps) {
     const { rep, number, frames } = item;
-    const catchAngle = frames.find((f) => f.time === rep.catchTime)?.kneeAngle;
+    const caught = frames.find((f) => f.time === rep.catchTime);
+    const catchAngle = caught?.kneeAngle;
     let previous;
     for (const frame of frames) {
       if (frame.time < rep.catchTime) continue;
       const deeper =
-        (frame.rack || frame.nearRack) && catchAngle - frame.kneeAngle >= 18;
+        frame.side === caught?.side && (frame.rack || frame.nearRack) &&
+        catchAngle - frame.kneeAngle >= 18;
       if (deeper && previous && frame.time - previous.time <= 0.13) {
         // Use the smaller of the two confirmed changes for the reported bend.
         const settled =
@@ -25,7 +65,7 @@ function cleanFeedback(reps) {
         return {
           voiceClip: "elbows-forward",
           headline: "Let your legs take the weight, then push the floor away to stand up.",
-          assessment: `On rep ${number}, you sank a little deeper after the catch.`,
+          assessment: `Rep ${number}: your knee angle went from about ${Math.round(catchAngle)}° to ${Math.round(settled.kneeAngle)}° as you settled into the catch.`,
           evidence: [
             moment(
               item,
@@ -83,10 +123,13 @@ function cleanFeedback(reps) {
       moment: `Watch rep ${slower.number} recover`,
     };
   const { rep, number } = first;
+  const finishAngle = first.frames.find(frame => frame.time === rep.end)?.kneeAngle;
   return {
     voiceClip: "stand-tall",
     headline: "On the next one, hold the bar on your shoulders for a beat before you lower it.",
-    assessment: `You finished rep ${number} with your hands still at shoulder height.`,
+    assessment: Number.isFinite(finishAngle)
+      ? `Rep ${number}: you stood up to about ${Math.round(finishAngle)}° at the knee with your hands still at shoulder height.`
+      : `You finished rep ${number} with your hands still at shoulder height.`,
     evidence: recoveryFrames(first),
     metric: {
       label: "Catch to stand",
@@ -125,7 +168,10 @@ function frontRackMoment(item) {
     if (window.length < 3) continue;
     if (window.length > 3) window.shift();
     const middle = window[1];
-    const lowElbow = window.every((f) => f.arm.elbowBelowShoulder > 0.25);
+    // Require both a visible drop and a downward slope for three frames.
+    // The margin is a noise tolerance for a side view, not a target angle.
+    const lowElbow = window.every((f) => f.arm.elbowBelowShoulder > 0.25 &&
+      Number.isFinite(f.arm.tilt) && f.arm.tilt >= 25);
     const lowWrist = window.every((f) => f.arm.wristBelowShoulder > 0.15);
     const wristHeight =
       Math.abs(middle.arm.wristBelowShoulder) <= 0.15
@@ -142,19 +188,19 @@ function frontRackMoment(item) {
     const side = middle.arm.side;
     let takeaway, cue;
     if (lowElbow) {
-      takeaway = `Your ${side} elbow stayed low as you received the bar.`;
+      takeaway = `Your ${side} elbow stayed low at the catch. Your upper arm pointed about ${Math.round(middle.arm.tilt)}° below level.`;
       cue =
         "Bring your elbows through as the bar meets your shoulders. Replay the catch and check whether your upper arm comes closer to level before you start standing.";
     } else if (lowWrist) {
       takeaway = `Your ${side} wrist stayed below shoulder height at the catch.`;
       cue =
         "On the next rep, bring your elbows forward and feel for the bar settling on the fronts of your shoulders. On replay, check that it reaches that shelf before you stand.";
-    } else if (middle.arm.elbowBelowShoulder <= 0.15) {
+    } else if (Math.abs(middle.arm.tilt) <= 15 && Math.abs(middle.arm.elbowBelowShoulder) <= 0.15) {
       takeaway = `Your ${side} elbow is up in this frame. Keep that position as you stand.`;
       cue =
         "Let the bar rest on the fronts of your shoulders and think “elbows forward” as you stand. Replay from the catch and look for your elbow to rise with your shoulder through the finish.";
     } else {
-      takeaway = `Your ${side} elbow is below your shoulder in this frame. Check the next few frames for the turnover.`;
+      takeaway = `Check your ${side} elbow through the turnover. This view doesn't show a sustained low elbow.`;
       cue =
         "If the elbow comes up as the bar settles, repeat that timing. If it stays down as you stand, aim to bring your elbows forward as the bar meets your shoulders.";
     }
@@ -166,6 +212,10 @@ function frontRackMoment(item) {
         `${side === "left" ? "Left" : "Right"} arm · Elbow ${elbowHeight}, wrist ${wristHeight}. The ring marks the wrist and the dashed line marks shoulder height. Wrist bend is unclear from these landmarks.`,
       ),
       joint: "elbow",
+      metric: lowElbow ? {
+        label: "Upper arm at catch",
+        value: `${Math.abs(Math.round(middle.arm.tilt))}° ${middle.arm.tilt >= 0 ? "below" : "above"} level`,
+      } : undefined,
       takeaway,
       cue,
       correction: lowElbow
@@ -353,14 +403,18 @@ export function coachSet(exercise, frames, markers) {
     );
     const miss = misses.at(-1);
     if (miss) {
+      const releaseAngle = frames.find(frame => frame.time === miss.release)?.kneeAngle;
       return {
-        assessment:
-          "Likely missed clean. Your hands dropped before you stood up.",
+        assessment: Number.isFinite(releaseAngle)
+          ? `Likely missed clean. Your hands dropped with your knees still bent at about ${Math.round(releaseAngle)}°.`
+          : "Likely missed clean. Your hands dropped before you stood up.",
         headline:
           "Let's go a little lighter on the next one. Keep those elbows forward as you stand up.",
         observation: `Your hands reached shoulder height at ${miss.catchTime.toFixed(2)} s and dropped at ${miss.release.toFixed(2)} s while your knees were still bent.`,
         cue: "The load may be too heavy for a repeatable power clean today. On a lighter single, meet the bar on your shoulders with elbows forward, then push through the floor to stand. Add weight once you can repeat that finish. A single camera view cannot separate load from timing or balance.",
         time: miss.catchTime,
+        frameTime: miss.release,
+        framePhase: "Unfinished recovery",
         moment: "Replay the attempt",
         evidence: [
           {
@@ -398,7 +452,8 @@ export function coachSet(exercise, frames, markers) {
     .filter((item) => item.reliable);
   if (reliable.length) {
     if (!clean) return strengthFeedback(exercise, reliable);
-    const feedback = cleanFeedback(reliable);
+    const pull = reliable.map(item => earlyPullFeedback(item, frames)).find(Boolean);
+    const feedback = pull ?? cleanFeedback(reliable);
     const racks = reliable.map(frontRackMoment).filter(Boolean);
     feedback.evidence.push(...racks);
     const focus = racks.find((m) => m.correction) ?? racks[0];
@@ -408,6 +463,7 @@ export function coachSet(exercise, frames, markers) {
       feedback.assessment = focus.takeaway;
       feedback.observation = `Rep ${markers.indexOf(focus.rep) + 1} · ${focus.takeaway}`;
       feedback.cue = focus.cue;
+      feedback.metric = focus.metric;
       feedback.time = focus.time;
       feedback.frameTime = focus.time;
       feedback.framePhase = focus.phase;

@@ -61,7 +61,7 @@ function annotatedStill(source, points, angle, joint, markWrist, hip) {
     ((y * height - topEdge) * canvas.height) / cropHeight,
   ]);
   const unit = Math.max(canvas.width, canvas.height) / 520;
-  const label = `${Math.round(angle)}°`;
+  const label = `${Math.round(angle)}°${joint === "elbow" ? " elbow" : ""}`;
   ctx.lineCap = ctx.lineJoin = "round";
   ctx.beginPath();
   ctx.moveTo(...first);
@@ -202,12 +202,13 @@ export async function showEvidence({
     const title = document.createElement("strong");
     item.dataset.phase = moment.phase;
     if (moment.rep) item.dataset.start = String(moment.rep.start);
-    const markWrist = moment.joint === "elbow";
+    const elbow = moment.joint === "elbow";
+    const markWrist = elbow && moment.phase === "Front rack";
     const frameJoint = moment.joint ?? joint;
-    const points = markWrist
+    const points = elbow
       ? sample?.limb?.points?.slice(0, 3)
       : sample?.limb?.points?.slice(-3);
-    const angle = markWrist
+    const angle = elbow
       ? sample?.arm?.angle
       : (sample?.kneeAngle ?? sample?.limb?.angle);
     const detail = document.createElement("span");

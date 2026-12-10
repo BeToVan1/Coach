@@ -65,6 +65,8 @@ test("same-side landmarks locate the rack and reject low-confidence or clipped w
   assert.equal(measure().rack, true);
   assert.equal(measure().aboveParallel, true);
   assert.equal(measure().arm.side, "right");
+  const expectedTilt = Math.atan2(0.02 * 480, 0.12 * 640) * 180 / Math.PI;
+  assert.ok(Math.abs(measure().arm.tilt - expectedTilt) < 0.01);
   assert.ok(Number.isFinite(measure().arm.angle));
   assert.ok(Math.abs(measure().arm.wristBelowShoulder) < 0.15);
   landmarks[16].visibility = 0.3;

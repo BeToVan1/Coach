@@ -63,6 +63,8 @@ For the strength lifts other than power cleans, Coach samples pose eight times p
 
 For power cleans, Coach targets 16 samples per second and uses wrist position as a proxy for the bar. Frame the whole body and keep the near wrist and elbow visible during the catch. When Coach sees a pull and a catch followed by lowered hands before standing, it flags a likely missed recovery and links both frames. A lighter practice single can help you test the finish. Clip timing alone cannot establish that a load was too heavy. A complete rep needs an observed pull, a shoulder-height catch with bent knees, and at least 0.1 seconds of visible standing finish. A gap longer than 0.25 seconds resets the sequence. These are initial pose-based estimates. Occlusion, very shallow catches and unusual camera angles can cause misses. Review the numbered markers and add missed reps at the playhead.
 
+For power-clean feedback, film a level side view. Coach compares the visible elbow angle early in the pull, upper-arm inclination at the catch, and changes in knee angle through recovery. A pull cue needs consecutive measurements from the same arm before the hands pass mid-thigh. A low-elbow cue needs a sustained downward upper-arm slope. The thresholds are video heuristics. A straight elbow or knee measures about 180°, while a level upper arm measures 0° of inclination.
+
 ## Voice controls
 
 With voice enabled, Coach confirms recording and replay aloud and speaks the next-set cue for the analyzed exercise. Wait for Coach to finish, then say **“Hey Coach, repeat the cue”** to hear it again. **Hear cue** also works with the microphone off. Select **Stop cue** to interrupt playback.

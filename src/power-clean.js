@@ -31,6 +31,7 @@ export function measurePowerClean(landmarks, width, height, exercise) {
   const wristAtShoulder = below(wrist, shoulder);
   const sample = {
     limb: { points: points.map((p) => [p.x, p.y]) },
+    side: wrist === landmarks[15] ? "left" : "right",
     wristY: wrist.y,
     wristBelowShoulder: wristAtShoulder,
     low: wristAtKnee >= -0.15 && below(wrist, hip) >= 0.35,
@@ -50,7 +51,10 @@ export function measurePowerClean(landmarks, width, height, exercise) {
       ? null
       : {
           angle: armAngle,
-          side: wrist === landmarks[15] ? "left" : "right",
+          side: sample.side,
+          // Image-plane inclination, positive when the elbow is below the shoulder.
+          tilt: Math.atan2((elbow.y - shoulder.y) * height,
+            Math.abs(elbow.x - shoulder.x) * width) * 180 / Math.PI,
           elbowBelowShoulder: below(elbow, shoulder),
           wristBelowShoulder: wristAtShoulder,
         };
@@ -60,6 +64,7 @@ export function measurePowerClean(landmarks, width, height, exercise) {
   return {
     ...sample,
     arm,
+    belowMidThigh: wrist.y >= (hip.y + knee.y) / 2,
     rack:
       wristDistance <= 0.65 &&
       Math.abs(wristAtShoulder) <= 0.42 &&

@@ -151,6 +151,7 @@ test("front-rack advice uses a sustained same-side view and distinguishes elbow 
     arm: {
       side: "right",
       angle: 60,
+      tilt: 35,
       wristBelowShoulder: 0.03,
       elbowBelowShoulder: 0.35,
     },
@@ -159,8 +160,10 @@ test("front-rack advice uses a sustained same-side view and distinguishes elbow 
   const rack = assess().evidence.find((m) => m.joint === "elbow");
   assert.equal(rack.time, 1 + 3 / 16);
   assert.match(assess().frontRack, /right elbow stayed low/);
+  assert.match(assess().assessment, /35° below level/);
   frames.forEach((f) => {
     f.arm.elbowBelowShoulder = 0.1;
+    f.arm.tilt = 7;
     f.arm.wristBelowShoulder = 0.25;
   });
   assert.match(assess().frontRack, /right wrist stayed below/);
@@ -168,6 +171,7 @@ test("front-rack advice uses a sustained same-side view and distinguishes elbow 
     f.arm.angle = 51;
     f.arm.wristBelowShoulder = -0.25;
     f.arm.elbowBelowShoulder = 0.04;
+    f.arm.tilt = 3;
   }
   const highRack = assess().evidence.find((m) => m.joint === "elbow");
   assert.match(highRack.takeaway, /right elbow is up/);
@@ -175,8 +179,10 @@ test("front-rack advice uses a sustained same-side view and distinguishes elbow 
   // A later sustained low rack in the receiving window takes priority over
   // an initially level elbow. A single low frame cannot trigger the cue.
   frames[5].arm.elbowBelowShoulder = 0.4;
+  frames[5].arm.tilt = 32;
   assert.equal(assess().voiceClip, "stand-tall");
   frames[6].arm.elbowBelowShoulder = frames[7].arm.elbowBelowShoulder = 0.4;
+  frames[6].arm.tilt = frames[7].arm.tilt = 32;
   assert.equal(assess().voiceClip, "meet-the-bar");
   assert.match(assess().assessment, /right elbow stayed low/);
   assert.equal(assess().time, frames[6].time);
@@ -185,6 +191,28 @@ test("front-rack advice uses a sustained same-side view and distinguishes elbow 
   });
   assert.match(assess().frontRack, /arm was unclear/);
   assert.ok(!assess().evidence.some((m) => m.joint === "elbow"));
+});
+
+test("a clean pull cue needs a sustained same-arm bend before turnover", () => {
+  const rep = { start: 0, catchTime: 0.375, end: 0.625 };
+  const frames = [175, 172, 146, 145, 100, 70, 51, 51, 51, 51, 51].map((angle, i) => ({
+    time: i / 16, kneeAngle: i === 10 ? 172 : 145,
+    rack: i >= 6, low: i < 2, pull: i >= 2 && i < 6,
+    belowMidThigh: i < 4, wristY: 0.8 - 0.04 * i,
+    arm: { side: "right", angle, tilt: 2, elbowBelowShoulder: 0.03, wristBelowShoulder: 0.04 },
+  }));
+  const assess = () => coachSet(clean, frames, [rep]);
+  assert.equal(assess().voiceClip, "clean-early-arm");
+  assert.match(assess().assessment, /172° to 145°/);
+  assert.equal(assess().time, frames[3].time);
+  frames[3].arm.side = "left";
+  assert.equal(assess().voiceClip, "stand-tall");
+  frames[3].arm.side = "right";
+  frames[3].belowMidThigh = false;
+  assert.equal(assess().voiceClip, "stand-tall");
+  frames[3].belowMidThigh = true;
+  frames[2].arm = null;
+  assert.equal(assess().voiceClip, "stand-tall");
 });
 
 test("a visible rack release before standing earns a load cue, while a cut-off or hidden finish does not", () => {
